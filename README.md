@@ -53,3 +53,7 @@ flowchart TD
 - Both pass actions currently use the same empirical pass distribution. Sparse buckets drop the field-position constraint, then fall back to a small random gain or loss.
 - There is no clock, opposing possession or defensive response. A field goal always succeeds within 40 yards of the goal line. Reward and scoreboard points measure different things.
 - A stronger evaluation would reserve a season for simulation, split short and deep pass samples, estimate kick probability and compare several training seeds against the situational policy.
+
+## Frozen policy evaluation
+
+With the base requirements and PyTorch 2.7 installed, run `python historical.py`. It reads only the Q-network weights from the original checkpoint, downloads [nflverse 2024 play-by-play](https://github.com/nflverse/nflverse-data/releases/tag/pbp) and compares five policies on 1,000 simulated drives each. This evaluates decisions against a later season’s conditional yardage distributions. Actual coaches and opponents would react to the policy. The simulator cannot capture those reactions. The JSON report records both input hashes.

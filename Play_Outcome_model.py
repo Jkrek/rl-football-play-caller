@@ -14,9 +14,11 @@ class PlayOutcomeModel:
 
         # Index the data by simplified keys
         self.play_map = defaultdict(list)
+        self.by_distance = defaultdict(list)
         for _, row in self.df.iterrows():
             key = (row["down"], row["ydstogo_bin"], row["yardline_bin"], row["play_type"])
             self.play_map[key].append(row["yards_gained"])
+            self.by_distance[(key[0], key[1], key[3])].append(row["yards_gained"])
 
     def sample_yards(self, down, ydstogo, yardline_100, play_type):
         key = (
@@ -31,12 +33,7 @@ class PlayOutcomeModel:
 
         # Loosen condition if no match
         if len(samples) < 3:
-            key_loose = (down, int(ydstogo // 2) * 2, None, play_type)
-            samples = [
-                row["yards_gained"]
-                for _, row in self.df.iterrows()
-                if row["down"] == down and row["ydstogo_bin"] == int(ydstogo // 2) * 2 and row["play_type"] == play_type
-            ]
+            samples = self.by_distance.get((key[0], key[1], key[3]), [])
 
         # Fallback to small random value if nothing works
         if len(samples) == 0:

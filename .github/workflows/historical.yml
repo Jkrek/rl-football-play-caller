@@ -1,0 +1,29 @@
+name: Historical drive comparison
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'historical.py'
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      OPENBLAS_NUM_THREADS: 1
+      OMP_NUM_THREADS: 2
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements.txt
+      - run: pip install torch==2.7.0 --index-url https://download.pytorch.org/whl/cpu
+      - run: python historical.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: benchmark
+          path: results.json
+          if-no-files-found: error
