@@ -1,55 +1,55 @@
-# 🏈 RL Football Play-Calling Bot
-## 🏈 Live Demo
+# NFL play calling with reinforcement learning
 
-![Football Play Simulation](https://github.com/Jkrek/rl-football-play-caller/blob/main/episode_1_play.gif?raw=true)
+When is a field goal worth more than another attempt at a first down? This project trains a Deep Q-Network (DQN) to choose a play on each down and compares policies over repeated drives.
 
-RL Football Play-Calling Bot is a machine learning simulation that trains an AI agent to call offensive plays in a football game using real NFL data. It combines reinforcement learning, custom Gym environments, and a statistical play outcome model trained on play-by-play data from the NFL (2020–2023). This is an intersection between my technical interests and my hobby(football)!
+![A simulated drive from the training run](episode_1_play.gif)
 
-# Project Overview
+## Try the simulator
 
-The AI agent learns to choose between:
-Run, Short Pass, Deep Pass, Field Goal, or Punt.
+Use Python 3.11 in a fresh environment. The default benchmark uses synthetic yardage so you can test the scoring rules without downloading game data.
 
-The game state includes:
-Down, Yards to First, Yards to Goal, Field Position, and Score Differential.
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+python -m unittest test_drives
+python benchmark.py --drives 500
+```
 
-Instead of using random outcomes, the simulation pulls realistic yardage results from a model trained on real-world NFL data. This gives the simulation a much more authentic feel.
+| Policy | Mean reward | Drives with points |
+|---|---:|---:|
+| Uniform random over five actions | 0.018 | 0.8% |
+| Always run | 2.190 | 22.6% |
+| Always pass | 2.116 | 28.6% |
+| Kick on fourth down in range, otherwise pass beyond three yards and run short | 3.668 | 53.4% |
 
-The model is trained using Stable-Baselines3 with a Deep Q-Network (DQN), and episodes are visualized using an animated GIF that captures each play the agent calls.
+These are **simulator checks** on seeds 0–499 with [toy yardage distributions](benchmark.py). The random policy can punt on first down. The situational policy benefits from automatic field goals. Neither result estimates NFL win probability or trained DQN performance.
 
-## What This Project Demonstrates
+## Train and evaluate on historical play distributions
 
-How reinforcement learning can be used to replicate decision-making in sports.
+```bash
+pip install -r requirements-training.txt
+python RecentSzns.py
+python train.py
+python benchmark.py --nfl --model dqn_football_playcaller.zip --drives 500
+```
 
-How real-world data (via nfl_data_py) can enhance the quality of RL environments.
+The download step uses nfl_data_py for 2020–2023. Run training in a fresh clone because it writes the checkpoint and GIF. Only load trusted checkpoints. The historical sampler can be slow when a bucket has few examples.
 
-The use of Gym environments to simulate realistic decision trees for agents.
+```mermaid
+flowchart TD
+  A[NFL play by play] --> B[Run and pass samples by situation]
+  B --> C[Gymnasium drive]
+  C --> D[Down, distance, field position and score]
+  D --> E[DQN or baseline policy]
+  E --> F[Play action]
+  F --> C
+  C --> G[Drive reward and points scored]
+```
 
-Basic reward engineering to teach the agent strategy (score, convert, don’t turn over the ball).
+## Design choices and limitations
 
-## Technologies Used
-
-- Python
-
-- Gymnasium (custom environment)
-
-- Stable-Baselines3 (DQN)
-
-- nfl_data_py + NFLFastR dataset
-
-- Matplotlib (for visualization)
-
-- Pandas / NumPy (data processing)
-
-## Room for Expansion
-
-- This simulation can be made more advanced by:
-
-- Adding game clock and timeout logic
-
-- Introducing defensive modeling
-
-- Including formations or player-level detail
-
-- Comparing agent decisions to real NFL team playcalling
-
+- Each drive starts at the offense’s 20. A first down earns one reward unit, a touchdown adds six and a turnover on downs costs three. A punt ends the drive for −0.5. Drives stop after 30 plays.
+- Both pass actions currently use the same empirical pass distribution. Sparse buckets drop the field-position constraint, then fall back to a small random gain or loss.
+- There is no clock, opposing possession or defensive response. A field goal always succeeds within 40 yards of the goal line. Reward and scoreboard points measure different things.
+- A stronger evaluation would reserve a season for simulation, split short and deep pass samples, estimate kick probability and compare several training seeds against the situational policy.

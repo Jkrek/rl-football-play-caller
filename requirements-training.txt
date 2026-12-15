@@ -1,0 +1,5 @@
+-r requirements.txt
+stable-baselines3==2.3.2
+nfl_data_py==0.3.3
+matplotlib>=3.7,<3.10
+imageio>=2.30,<3
