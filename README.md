@@ -4,6 +4,20 @@ When is a field goal worth more than another attempt at a first down? This proje
 
 ![A simulated drive from the training run](episode_1_play.gif)
 
+## Which policy worked best?
+
+On [34,902 plays from the 2024 season](https://github.com/Jkrek/rl-football-play-caller/actions/runs/49469124797), each policy faced the same 1,000 random seeds. The simulator sampled gains from historical situations. These percentages describe simulated drives.
+
+| Policy | Mean reward | Drives with points |
+|---|---:|---:|
+| Always run | 5.660 | 51.6% |
+| Trained DQN | 5.498 | 51.5% |
+| Situational | 4.640 | 64.1% |
+| Always pass | 3.297 | 38.3% |
+| Uniform random | 0.250 | 3.1% |
+
+The DQN trailed the situational rule by **12.6 percentage points** in scoring frequency. The environment rewards first downs and touchdowns, while the situational rule takes automatic field goals in range on fourth down. The two metrics favor different behavior. A useful follow-up would estimate kick success by distance and optimize expected points. [Inputs and results](benchmarks/nfl-2024.json)
+
 ## Try the simulator
 
 Use Python 3.11 in a fresh environment. The default benchmark uses synthetic yardage so you can test the scoring rules without downloading game data.

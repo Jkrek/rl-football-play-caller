@@ -1,0 +1,27 @@
+{
+  "plays": 34902,
+  "drives_per_policy": 1000,
+  "source": "https://github.com/nflverse/nflverse-data/releases/download/pbp/play_by_play_2024.csv.gz",
+  "data_sha256": "323fe04d88243977fafb83749d797cf5aa742cd4056e24b1de9d3215db286b13",
+  "checkpoint_sha256": "cb822da262ab20d51321e8201e7c40238ae31f9115f2260fff572471eba041cb",
+  "random": {
+    "mean_reward": 0.25,
+    "scoring_pct": 3.1
+  },
+  "run": {
+    "mean_reward": 5.66,
+    "scoring_pct": 51.6
+  },
+  "pass": {
+    "mean_reward": 3.297,
+    "scoring_pct": 38.3
+  },
+  "situational": {
+    "mean_reward": 4.64,
+    "scoring_pct": 64.1
+  },
+  "dqn": {
+    "mean_reward": 5.498,
+    "scoring_pct": 51.5
+  }
+}
