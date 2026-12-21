@@ -20,14 +20,11 @@ class VisualizationCallback(BaseCallback):
 
     def _on_step(self) -> bool:
         try:
-            if hasattr(self.training_env, 'envs'):
-                wrapped_env = self.training_env.envs[0]
-                env = getattr(wrapped_env, 'unwrapped', wrapped_env)
-            else:
-                return True
-
-            state = getattr(env, 'state', None)
-            if state is None or not isinstance(state, (list, tuple, np.ndarray)) or len(state) < 5:
+            # The vectorized env has already stepped, and reset if the drive ended.
+            # The model still holds the observation the action was chosen from.
+            last_obs = self.model._last_obs
+            state = None if last_obs is None else last_obs[0]
+            if state is None or len(state) < 5:
                 if self.verbose:
                     print(f"[VisualizationCallback Warning] Invalid or empty state: {state}")
                 return True
@@ -35,20 +32,21 @@ class VisualizationCallback(BaseCallback):
             down = int(state[0])
             distance = int(state[1])
             yardline_start = float(state[3])
-            score_diff = int(state[4])
+            raw_action = self.locals.get("actions")
+            if raw_action is None:
+                return True
+
+            action = int(np.asarray(raw_action).reshape(-1)[0])
+
+            info = self.locals["infos"][0]
+            after = info["terminal_observation"] if self.locals["dones"][0] else self.locals["new_obs"][0]
+            yards_gained = 0.0 if action in (3, 4) else float(state[2] - after[2])
+            score_diff = int(after[4])
             score_team = max(score_diff, 0)
             score_opp = max(-score_diff, 0)
 
-            raw_action = self.locals.get("actions")
-            raw_reward = self.locals.get("rewards")
-            if raw_action is None or raw_reward is None:
-                return True
-
-            action = raw_action[0] if isinstance(raw_action, (list, tuple, np.ndarray)) else raw_action
-            reward = raw_reward[0] if isinstance(raw_reward, (list, tuple, np.ndarray)) else raw_reward
-
             action_labels = ["Run", "Short Pass", "Deep Pass", "Field Goal", "Punt"]
-            action_name = action_labels[action] if isinstance(action, int) and 0 <= action < len(action_labels) else f"Action {action}"
+            action_name = action_labels[action]
 
             possession = "Team A"
             reset_flag = self.last_possession != possession
@@ -57,7 +55,7 @@ class VisualizationCallback(BaseCallback):
             draw_play(
                 yardline_start=yardline_start,
                 action=action_name,
-                yards_gained=reward,
+                yards_gained=yards_gained,
                 step=self.step_count,
                 down=down,
                 distance=distance,

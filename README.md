@@ -2,7 +2,9 @@
 
 When is a field goal worth more than another attempt at a first down? This project trains a Deep Q-Network (DQN) to choose a play on each down and compares policies over repeated drives.
 
-![A simulated drive from the training run](episode_1_play.gif)
+[![The trained agent calling a touchdown drive in the 3D replay](docs/replay.gif)](https://jkrek.github.io/rl-football-play-caller/)
+
+**[Open the interactive 3D replay](https://jkrek.github.io/rl-football-play-caller/)** to step through three drives, change the camera and compare the agent with the situational rule on the same seeds. The panel shows the network's expected reward for all five plays before each snap. Calls, gains and rewards are recorded from the simulator. The simulator has no players, so their movement is animated to match each result.
 
 ## Which policy worked best?
 
@@ -38,6 +40,14 @@ python benchmark.py --drives 500
 | Kick on fourth down in range, otherwise pass beyond three yards and run short | 3.668 | 53.4% |
 
 These are **simulator checks** on seeds 0–499 with [toy yardage distributions](benchmark.py). The random policy can punt on first down. The situational policy benefits from automatic field goals. Neither result estimates NFL win probability or trained DQN performance.
+
+## Run the 3D replay locally
+
+```bash
+python -m http.server --directory docs
+```
+
+Open http://localhost:8000. The recorded drives are in [docs/drives.json](docs/drives.json). To record different ones, change `SEEDS` in [export_replay.py](export_replay.py) and run it with the base requirements and PyTorch 2.7 installed. [tools/record_gif.py](tools/record_gif.py) makes the GIF above.
 
 ## Train and evaluate on historical play distributions
 

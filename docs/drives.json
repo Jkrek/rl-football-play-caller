@@ -1,0 +1,504 @@
+{
+ "source": "https://github.com/nflverse/nflverse-data/releases/download/pbp/play_by_play_2024.csv.gz",
+ "plays": 34902,
+ "dataSha256": "2d6117e819056c81b94edd1b44650e9b0a7b49b8c159cebe4688489ef92f6224",
+ "checkpointSha256": "cb822da262ab20d51321e8201e7c40238ae31f9115f2260fff572471eba041cb",
+ "summary": {
+  "agent": {
+   "drives": 1000,
+   "results": {
+    "touchdown": 515,
+    "turnover on downs": 485
+   },
+   "calls": [
+    8162,
+    0,
+    3211,
+    0,
+    0
+   ],
+   "meanReward": 5.498,
+   "meanPoints": 3.09
+  },
+  "rule": {
+   "drives": 1000,
+   "results": {
+    "touchdown": 300,
+    "turnover on downs": 359,
+    "field goal": 341
+   },
+   "calls": [
+    1085,
+    7127,
+    0,
+    341,
+    0
+   ],
+   "meanReward": 4.64,
+   "meanPoints": 2.823
+  }
+ },
+ "drives": [
+  {
+   "agent": {
+    "seed": 912,
+    "result": "touchdown",
+    "points": 6,
+    "plays": [
+     {
+      "down": 1,
+      "toGo": 10,
+      "yardsToGoal": 80,
+      "action": 0,
+      "q": [
+       6.382,
+       6.214,
+       6.276,
+       0.169,
+       -0.489
+      ],
+      "yards": 5,
+      "reward": 0
+     },
+     {
+      "down": 2,
+      "toGo": 5,
+      "yardsToGoal": 75,
+      "action": 0,
+      "q": [
+       6.62,
+       6.357,
+       6.367,
+       0.045,
+       -0.545
+      ],
+      "yards": 4,
+      "reward": 0
+     },
+     {
+      "down": 3,
+      "toGo": 1,
+      "yardsToGoal": 71,
+      "action": 0,
+      "q": [
+       6.718,
+       6.386,
+       6.335,
+       -0.007,
+       -0.549
+      ],
+      "yards": 2,
+      "reward": 1
+     },
+     {
+      "down": 1,
+      "toGo": 10,
+      "yardsToGoal": 69,
+      "action": 0,
+      "q": [
+       6.225,
+       6.055,
+       6.176,
+       0.118,
+       -0.472
+      ],
+      "yards": 18,
+      "reward": 1
+     },
+     {
+      "down": 1,
+      "toGo": 10,
+      "yardsToGoal": 51,
+      "action": 2,
+      "q": [
+       6.3,
+       6.089,
+       6.438,
+       0.625,
+       -0.55
+      ],
+      "yards": 57,
+      "reward": 7
+     }
+    ]
+   },
+   "rule": {
+    "seed": 912,
+    "result": "turnover on downs",
+    "points": 0,
+    "plays": [
+     {
+      "down": 1,
+      "toGo": 10,
+      "yardsToGoal": 80,
+      "action": 1,
+      "yards": 0,
+      "reward": 0
+     },
+     {
+      "down": 2,
+      "toGo": 10,
+      "yardsToGoal": 80,
+      "action": 1,
+      "yards": 0,
+      "reward": 0
+     },
+     {
+      "down": 3,
+      "toGo": 10,
+      "yardsToGoal": 80,
+      "action": 1,
+      "yards": -7,
+      "reward": 0
+     },
+     {
+      "down": 4,
+      "toGo": 17,
+      "yardsToGoal": 87,
+      "action": 1,
+      "yards": -6,
+      "reward": -3
+     }
+    ]
+   }
+  },
+  {
+   "agent": {
+    "seed": 755,
+    "result": "turnover on downs",
+    "points": 0,
+    "plays": [
+     {
+      "down": 1,
+      "toGo": 10,
+      "yardsToGoal": 80,
+      "action": 0,
+      "q": [
+       6.382,
+       6.214,
+       6.276,
+       0.169,
+       -0.489
+      ],
+      "yards": 0,
+      "reward": 0
+     },
+     {
+      "down": 2,
+      "toGo": 10,
+      "yardsToGoal": 80,
+      "action": 0,
+      "q": [
+       6.213,
+       6.032,
+       6.058,
+       0.163,
+       -0.518
+      ],
+      "yards": 26,
+      "reward": 1
+     },
+     {
+      "down": 1,
+      "toGo": 10,
+      "yardsToGoal": 54,
+      "action": 2,
+      "q": [
+       6.214,
+       5.977,
+       6.306,
+       0.293,
+       -0.506
+      ],
+      "yards": 11,
+      "reward": 1
+     },
+     {
+      "down": 1,
+      "toGo": 10,
+      "yardsToGoal": 43,
+      "action": 2,
+      "q": [
+       6.66,
+       6.495,
+       6.69,
+       1.999,
+       -0.432
+      ],
+      "yards": 0,
+      "reward": 0
+     },
+     {
+      "down": 2,
+      "toGo": 10,
+      "yardsToGoal": 43,
+      "action": 0,
+      "q": [
+       6.542,
+       6.311,
+       6.492,
+       2.015,
+       -0.453
+      ],
+      "yards": 2,
+      "reward": 0
+     },
+     {
+      "down": 3,
+      "toGo": 8,
+      "yardsToGoal": 41,
+      "action": 0,
+      "q": [
+       6.626,
+       6.345,
+       6.45,
+       2.253,
+       -0.542
+      ],
+      "yards": 6,
+      "reward": 0
+     },
+     {
+      "down": 4,
+      "toGo": 2,
+      "yardsToGoal": 35,
+      "action": 0,
+      "q": [
+       7.011,
+       6.709,
+       6.575,
+       2.584,
+       -0.732
+      ],
+      "yards": 1,
+      "reward": -3
+     }
+    ]
+   },
+   "rule": {
+    "seed": 755,
+    "result": "field goal",
+    "points": 3,
+    "plays": [
+     {
+      "down": 1,
+      "toGo": 10,
+      "yardsToGoal": 80,
+      "action": 1,
+      "yards": 4,
+      "reward": 0
+     },
+     {
+      "down": 2,
+      "toGo": 6,
+      "yardsToGoal": 76,
+      "action": 1,
+      "yards": 18,
+      "reward": 1
+     },
+     {
+      "down": 1,
+      "toGo": 10,
+      "yardsToGoal": 58,
+      "action": 1,
+      "yards": 11,
+      "reward": 1
+     },
+     {
+      "down": 1,
+      "toGo": 10,
+      "yardsToGoal": 47,
+      "action": 1,
+      "yards": 0,
+      "reward": 0
+     },
+     {
+      "down": 2,
+      "toGo": 10,
+      "yardsToGoal": 47,
+      "action": 1,
+      "yards": 0,
+      "reward": 0
+     },
+     {
+      "down": 3,
+      "toGo": 10,
+      "yardsToGoal": 47,
+      "action": 1,
+      "yards": 7,
+      "reward": 0
+     },
+     {
+      "down": 4,
+      "toGo": 3,
+      "yardsToGoal": 40,
+      "action": 3,
+      "yards": 0,
+      "reward": 3
+     }
+    ]
+   }
+  },
+  {
+   "agent": {
+    "seed": 881,
+    "result": "touchdown",
+    "points": 6,
+    "plays": [
+     {
+      "down": 1,
+      "toGo": 10,
+      "yardsToGoal": 80,
+      "action": 0,
+      "q": [
+       6.382,
+       6.214,
+       6.276,
+       0.169,
+       -0.489
+      ],
+      "yards": 12,
+      "reward": 1
+     },
+     {
+      "down": 1,
+      "toGo": 10,
+      "yardsToGoal": 68,
+      "action": 0,
+      "q": [
+       6.218,
+       6.048,
+       6.177,
+       0.116,
+       -0.471
+      ],
+      "yards": 21,
+      "reward": 1
+     },
+     {
+      "down": 1,
+      "toGo": 10,
+      "yardsToGoal": 47,
+      "action": 2,
+      "q": [
+       6.481,
+       6.297,
+       6.57,
+       1.294,
+       -0.485
+      ],
+      "yards": 41,
+      "reward": 1
+     },
+     {
+      "down": 1,
+      "toGo": 6,
+      "yardsToGoal": 6,
+      "action": 2,
+      "q": [
+       7.302,
+       7.225,
+       7.358,
+       3.398,
+       -0.435
+      ],
+      "yards": 0,
+      "reward": 0
+     },
+     {
+      "down": 2,
+      "toGo": 6,
+      "yardsToGoal": 6,
+      "action": 2,
+      "q": [
+       7.219,
+       7.086,
+       7.241,
+       3.365,
+       -0.438
+      ],
+      "yards": 0,
+      "reward": 0
+     },
+     {
+      "down": 3,
+      "toGo": 6,
+      "yardsToGoal": 6,
+      "action": 0,
+      "q": [
+       7.137,
+       6.947,
+       7.123,
+       3.331,
+       -0.441
+      ],
+      "yards": 2,
+      "reward": 0
+     },
+     {
+      "down": 4,
+      "toGo": 4,
+      "yardsToGoal": 4,
+      "action": 0,
+      "q": [
+       7.138,
+       6.915,
+       7.097,
+       3.257,
+       -0.464
+      ],
+      "yards": 6,
+      "reward": 7
+     }
+    ]
+   },
+   "rule": {
+    "seed": 881,
+    "result": "turnover on downs",
+    "points": 0,
+    "plays": [
+     {
+      "down": 1,
+      "toGo": 10,
+      "yardsToGoal": 80,
+      "action": 1,
+      "yards": 21,
+      "reward": 1
+     },
+     {
+      "down": 1,
+      "toGo": 10,
+      "yardsToGoal": 59,
+      "action": 1,
+      "yards": 0,
+      "reward": 0
+     },
+     {
+      "down": 2,
+      "toGo": 10,
+      "yardsToGoal": 59,
+      "action": 1,
+      "yards": -12,
+      "reward": 0
+     },
+     {
+      "down": 3,
+      "toGo": 22,
+      "yardsToGoal": 71,
+      "action": 1,
+      "yards": 13,
+      "reward": 0
+     },
+     {
+      "down": 4,
+      "toGo": 9,
+      "yardsToGoal": 58,
+      "action": 1,
+      "yards": 0,
+      "reward": -3
+     }
+    ]
+   }
+  }
+ ]
+}

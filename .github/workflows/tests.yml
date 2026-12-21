@@ -12,4 +12,5 @@ jobs:
         with:
           python-version: "3.11"
       - run: pip install -r requirements.txt
-      - run: python -m unittest test_drives && python benchmark.py
+      - run: python -m unittest test_drives test_replay && python benchmark.py
+      - run: node --test docs/plays.test.mjs
