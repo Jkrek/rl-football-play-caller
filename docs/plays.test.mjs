@@ -1,0 +1,59 @@
+// Run with: node --test docs/plays.test.mjs
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { buildPlay, DT, FALL, STRIDE, X, Z } from './plays.js';
+
+const replay = JSON.parse(readFileSync(new URL('./drives.json', import.meta.url)));
+const recorded = replay.drives.flatMap(pair => Object.values(pair).flatMap(d => d.plays.map((p, i) => [p, d.seed + i])));
+const sweep = [];
+for (const action of [0, 1, 2, 3, 4]) for (const yardsToGoal of [1, 4, 12, 35, 60, 80, 97])
+  for (const yards of [-12, -5, -1, 0, 1, 3, 8, 15, 30, 55, 90]) for (const seed of [1, 2, 3])
+    if (action < 3 || yards === 0) if (yardsToGoal - yards <= 99) sweep.push([{ down: 1, toGo: Math.min(10, yardsToGoal), yardsToGoal, action, yards }, seed]);
+
+const at = (p, f, i, k) => p.players[(f * 22 + i) * STRIDE + k];
+
+test('the ball carrier goes down on the recorded yard line', () => {
+  for (const [play, seed] of [...recorded, ...sweep]) {
+    const p = buildPlay(play, seed);
+    if (p.tackled === null) continue;
+    const x = at(p, Math.ceil(p.whistle / DT), p.tackled, X), spot = 100 - play.yardsToGoal + play.yards;
+    assert.ok(Math.abs(x - spot) < .3, `${JSON.stringify(play)} ended at ${x}, expected ${spot}`);
+  }
+});
+
+test('touchdowns cross the goal line and nothing else does', () => {
+  for (const [play, seed] of [...recorded, ...sweep]) {
+    if (play.action > 2) continue;
+    const p = buildPlay(play, seed), scored = play.yards >= play.yardsToGoal;
+    assert.equal(p.touchdown, scored);
+    if (scored) assert.ok(at(p, p.frames - 1, p.lead, X) > 100);
+  }
+});
+
+test('players stay finite, in the stadium and at human speed', () => {
+  let worst = 0;
+  for (const [play, seed] of [...recorded, ...sweep]) {
+    const p = buildPlay(play, seed);
+    for (const v of p.players) assert.ok(Number.isFinite(v));
+    for (const v of p.ball) assert.ok(Number.isFinite(v));
+    for (let f = 1; f < p.frames; f++) for (let i = 0; i < 22; i++) {
+      const v = Math.hypot(at(p, f, i, X) - at(p, f - 1, i, X), at(p, f, i, Z) - at(p, f - 1, i, Z)) / DT;
+      worst = Math.max(worst, v);
+      assert.ok(v < 14, `player ${i} moved ${v.toFixed(1)} yd/s at ${(f * DT).toFixed(2)}s in ${JSON.stringify(play)} seed ${seed}`);
+      assert.ok(Math.abs(at(p, f, i, Z)) < 30 && at(p, f, i, X) > -11 && at(p, f, i, X) < 113);
+    }
+  }
+  console.log(`top speed ${worst.toFixed(1)} yd/s`);
+});
+
+test('a defender is there for every recorded tackle', () => {
+  for (const [play, seed] of recorded) {
+    const p = buildPlay(play, seed);
+    if (p.tackled === null) continue;
+    const f = Math.ceil(p.whistle / DT);
+    const near = Math.min(...p.tacklers.map(i => Math.hypot(at(p, f, i, X) - at(p, f, p.tackled, X), at(p, f, i, Z) - at(p, f, p.tackled, Z))));
+    assert.ok(near < 1.6, `nearest tackler ${near.toFixed(1)} yards away in ${JSON.stringify(play)}`);
+    assert.ok(at(p, p.frames - 1, p.tackled, FALL) > .9);
+  }
+});

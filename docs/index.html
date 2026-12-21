@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Drive replay: a Deep Q-Network calls plays</title>
+<meta name="claude:search" content="A 3D football replay of drives called by a Deep Q-Network. Watch 11 on 11 low-poly players run each recorded play, see the network's expected reward for all five calls before the snap, and compare it with a simple rule on the same random seed. Playback, speed and camera controls.">
+<meta name="description" content="Watch a Deep Q-Network call football drives in 3D and see its expected reward for every play.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cellipse cx='16' cy='16' rx='15' ry='9' fill='%237a3f1d' transform='rotate(-35 16 16)'/%3E%3Cpath d='M11 19.5l10-7' stroke='white' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+/* A coach's laminated call sheet beside the field. The yellow highlighter marks the call. */
+:root{color-scheme:light;--paper:#fff;--ink:#14213a;--soft:#53607a;--rule:#d5dae3;--agent:#c93a22;--navy:#1f3568;--mark:#ffdf3d;--bar:#c9d1df}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--navy);color:var(--ink);font:16px/1.45 Barlow,"Helvetica Neue",Arial,sans-serif;display:grid;grid-template-columns:minmax(0,1fr) 352px;height:100dvh;overflow:hidden}
+h1,h2,.big{font-family:"Barlow Condensed","Arial Narrow",Arial,sans-serif;font-weight:700;margin:0;line-height:1.05}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+:focus-visible{outline:3px solid #2456d6;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+main{display:grid;grid-template-rows:minmax(0,1fr) auto;min-height:0}
+.field{position:relative;min-height:0;overflow:hidden;background:#a9cbdd}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:pan-y;cursor:grab}
+canvas:active{cursor:grabbing}
+.bug{position:absolute;left:16px;top:16px;display:flex;align-items:stretch;background:var(--navy);color:#fff;border-radius:4px;overflow:hidden;pointer-events:none}
+.bug b{font:700 25px/1 "Barlow Condensed","Arial Narrow",sans-serif;background:var(--mark);color:var(--ink);padding:9px 13px}
+.bug span{font-weight:500;padding:8px 13px;align-self:center}
+.call{position:absolute;left:16px;bottom:16px;max-width:calc(100% - 32px);background:var(--paper);color:var(--ink);font:700 30px/1.1 "Barlow Condensed","Arial Narrow",sans-serif;padding:9px 14px;border-radius:4px;pointer-events:none;opacity:0;transition:opacity .18s}
+.call.on{opacity:1}
+.fail{position:absolute;inset:0;display:grid;place-content:center;padding:24px;text-align:center;font-weight:500}
+[hidden]{display:none!important}
+
+.deck{background:var(--navy);color:#fff;padding:12px 16px 14px;display:grid;gap:10px}
+.chips{display:flex;gap:6px;list-style:none;margin:0;padding:3px;overflow-x:auto}
+.chips li{flex:1 0 84px}
+.chips button{position:relative;width:100%;min-height:54px;text-align:left;padding:7px 10px;border-radius:4px;background:#31487e;line-height:1.2;font-size:14px;overflow:hidden}
+.chips button:hover{background:#3d568f}
+.chips i{position:absolute;inset:0 auto 0 0;width:0;background:#5a76b8}
+.chips span,.chips strong{position:relative;display:block;white-space:nowrap}
+.chips strong{font-size:15px;font-weight:600}
+.chips [aria-current] {box-shadow:inset 0 0 0 2px var(--mark)}
+.controls{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
+.controls button{min-height:44px;min-width:44px;padding:0 13px;border-radius:4px;background:#31487e;font-weight:500}
+.controls button:hover{background:#3d568f}
+.controls .main{background:var(--mark);color:var(--ink);font-weight:600;min-width:92px}
+.controls .main:hover{background:#ffe768}
+.set{display:flex;gap:2px}
+.set button{border-radius:0}.set button:first-child{border-radius:4px 0 0 4px}.set button:last-child{border-radius:0 4px 4px 0}
+.set [aria-pressed=true]{background:#fff;color:var(--ink)}
+.push{margin-left:auto}
+
+.sheet{background:var(--paper);overflow-y:auto;padding:20px 20px 24px;display:flex;flex-direction:column;gap:20px}
+h1{font-size:32px;text-wrap:balance}
+h2{font-size:21px}
+.sheet p{margin:0}
+.note{color:var(--soft);font-size:14px}
+.drives{width:100%;border-collapse:collapse;table-layout:fixed;font-size:14px}
+.drives th{text-align:left;font-weight:600;padding:0 0 5px 9px}
+.drives td{padding:0;border:1px solid var(--rule)}
+.drives button{width:100%;min-height:46px;padding:6px 9px;text-align:left;line-height:1.2}
+.drives button:hover{background:#eef1f6}
+.drives [aria-pressed=true]{background:var(--mark);font-weight:600}
+.head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:7px}
+.q{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule)}
+.q li{display:grid;grid-template-columns:86px minmax(0,1fr) 46px;gap:10px;align-items:center;min-height:35px;padding:0 7px;border-bottom:1px solid var(--rule);background:linear-gradient(var(--mark),var(--mark)) no-repeat 0/0 100%;transition:background-size .28s ease-out}
+.q li.pick{background-size:100% 100%;font-weight:600}
+.q div{height:12px;position:relative}
+.q div i{position:absolute;top:0;bottom:0;background:var(--bar);border-radius:0 2px 2px 0}
+.q .pick div i{background:var(--agent)}
+.q b{font-weight:inherit;text-align:right;font-variant-numeric:tabular-nums}
+.q.rule li{display:block;padding:8px 7px;min-height:0}
+.why{margin-top:8px!important;min-height:2.9em}
+.split{display:grid;gap:3px;margin-top:9px}
+.split .bar{display:flex;gap:2px;height:26px}
+.split .bar span{display:flex;align-items:center;padding-left:7px;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden}
+.td{background:var(--agent);color:#fff}.fg{background:var(--mark)}.no{background:var(--bar)}
+.keys{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;margin-top:9px!important}
+.keys i{display:inline-block;width:11px;height:11px;margin-right:6px}
+a{color:#1b47b8;text-underline-offset:2px}
+
+@media (max-width:900px){
+  body{display:block;height:auto;overflow:auto;background:var(--paper)}
+  main{display:block}.field{height:min(56vh,86vw);min-height:270px}
+  .call{font-size:24px;left:10px;bottom:10px}.bug{left:10px;top:10px}.bug b{font-size:21px}.bug span{font-size:14px}
+  h1{font-size:26px}.deck{padding:10px}.push{margin-left:0}.sheet{overflow:visible;padding:20px 16px 32px}
+}
+/* Used by tools/record_gif.py */
+.film .deck,.film .pickers,.film h1,.film .record,.film .foot,.film .why{display:none}
+.film{grid-template-columns:minmax(0,1fr) 330px}
+.film .sheet{justify-content:center;padding:16px;overflow:hidden}
+.film h2{font-size:29px}.film .note{font-size:18px}.film .head{display:block}
+.film .q li{grid-template-columns:104px minmax(0,1fr) 54px;min-height:47px;font-size:20px;transition:none}
+.film .bug b{font-size:32px}.film .bug span{font-size:20px}.film .call{font-size:38px;transition:none}
+</style>
+</head>
+<body>
+<main>
+  <div class="field">
+    <canvas id="view" role="img" aria-label="3D view of the current play. Drag to look around."></canvas>
+    <div class="bug" aria-live="polite"><b id="down"></b><span id="spot"></span></div>
+    <div class="call" id="call"></div>
+    <div class="fail" id="fail" hidden></div>
+  </div>
+  <div class="deck">
+    <ol class="chips" id="chips" aria-label="Plays in this drive"></ol>
+    <div class="controls">
+      <button class="main" id="play">Pause</button>
+      <button id="next">Next play</button>
+      <div class="set" id="speed" role="group" aria-label="Speed"></div>
+      <div class="set push" id="camera" role="group" aria-label="Camera"></div>
+    </div>
+  </div>
+</main>
+<aside class="sheet">
+  <h1>Watch a <span style="white-space:nowrap">Deep Q-Network</span> call a drive</h1>
+  <section class="pickers">
+    <table class="drives"><thead><tr><th scope="col">Trained agent</th><th scope="col">Simple rule</th></tr></thead><tbody id="drives"></tbody></table>
+    <p class="note" style="margin-top:7px">Each row starts from the same random seed.</p>
+  </section>
+  <section>
+    <div class="head"><h2 id="sheetTitle"></h2><span class="note" id="unit"></span></div>
+    <ul class="q" id="q"></ul>
+    <p class="why note" id="why"></p>
+  </section>
+  <section class="record">
+    <h2 id="recordTitle"></h2>
+    <div id="record"></div>
+    <p class="keys"><span><i class="td"></i>Touchdown</span><span><i class="fg"></i>Field goal</span><span><i class="no"></i>No points</span></p>
+  </section>
+  <p class="note foot">Play calls, gains and rewards are recorded from the simulator, which samples 2024 NFL plays. It has no players, so their movement is animated to match each result. <a href="https://github.com/Jkrek/rl-football-play-caller">See the code on GitHub</a></p>
+</aside>
+<script type="module" src="./main.js"></script>
+</body>
+</html>

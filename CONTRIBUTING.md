@@ -7,7 +7,8 @@ Use seeded drives to compare policies. Keep downloaded play data out of Git and 
 Follow the setup in the [README](README.md), then run the offline checks from the repository root.
 
 ```bash
-python -m unittest test_drives
+python -m unittest test_drives test_replay
+node --test docs/plays.test.mjs
 python benchmark.py
 ```
 
