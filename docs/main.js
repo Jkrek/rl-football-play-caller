@@ -186,7 +186,8 @@ async function start() {
   view.onpointermove = e => { if (drag) { stage.orbit(e.clientX - drag[0], e.clientY - drag[1]); drag = [e.clientX, e.clientY]; dirty = true; } };
   view.onpointerup = view.onpointercancel = () => { drag = null; };
 
-  const film = new URLSearchParams(location.search).has('film');
+  const film = new URLSearchParams(location.search).has('film'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  stage.sky.still = film || calm;
   document.body.classList.toggle('film', film);
   new ResizeObserver(resize).observe(view);
   resize();
@@ -197,7 +198,7 @@ async function start() {
     seek(index, time, camera) { setPlaying(false); if (camera) stage.setCamera(camera); if (index !== state.index) openPlay(index); state.time = time; dirty = false; paint(); },
   };
   if (!film) {
-    setPlaying(!matchMedia('(prefers-reduced-motion: reduce)').matches);
+    setPlaying(!calm);
     requestAnimationFrame(now => { previous = now; tick(now); });
   }
 }
