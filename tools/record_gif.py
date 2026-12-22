@@ -13,7 +13,7 @@ import threading
 from playwright.sync_api import sync_playwright
 
 # Plays from the first drive: (index, starting second, camera).
-SHOTS = [(1, 1.0, "behind"), (4, 1.2, "sideline"), (6, 1.0, "behind")]
+SHOTS = [(3, .2, "behind"), (6, 1.0, "behind")]
 
 
 class Quiet(SimpleHTTPRequestHandler):
@@ -25,7 +25,7 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--chrome", default=None, help="Path to a Chrome binary")
     cli.add_argument("--fps", type=int, default=10)
-    cli.add_argument("--width", type=int, default=660)
+    cli.add_argument("--width", type=int, default=720)
     cli.add_argument("--out", default="docs/replay.gif")
     args = cli.parse_args()
 
@@ -34,7 +34,7 @@ def main():
     with tempfile.TemporaryDirectory() as folder, sync_playwright() as p:
         browser = p.chromium.launch(executable_path=args.chrome, args=[
             "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--no-sandbox"])
-        page = browser.new_page(viewport={"width": 1140, "height": 600})
+        page = browser.new_page(viewport={"width": 1250, "height": 660})
         page.goto(f"http://127.0.0.1:{server.server_port}/?film")
         page.wait_for_function("window.replay")
         frame = 0

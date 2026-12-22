@@ -13,11 +13,13 @@ import numpy as np
 
 from drive_sim import saved
 from drive_sim.baselines import original_q
+from drive_sim.data import FIELD_GOAL, PUNT
 from drive_sim.simulator import START
 
-# Hand-picked: a touchdown the others miss, a fourth-down gamble, a field goal, and a drive
-# where the agent does worst of the three. The summary covers every seed.
-SEEDS = [231, 155, 318, 484]
+# Hand-picked: a fourth down where coaches punt and the agent's gamble works, a touchdown the
+# others miss, a field goal, and a drive where the agent does worst of the three. The summary
+# covers every seed, and `gambles` counts how fourth downs like the first one usually end.
+SEEDS = [4660, 231, 318, 484]
 
 
 def policies():
@@ -61,6 +63,20 @@ def summarize(simulator, policy, value, drives):
     return {"drives": drives, "results": dict(results.most_common()), "calls": [calls[a] for a in range(5)], "value": round(value, 3)}
 
 
+def gambles(simulator, choices, drives):
+    """Drives where both face the same fourth down after the same calls, coaches punt and the agent goes."""
+    ends = Counter()
+    for seed in range(drives):
+        coaches = record(simulator, choices["coaches"], seed)["plays"]
+        if coaches[-1]["action"] != PUNT:
+            continue
+        agent = record(simulator, choices["agent"], seed)
+        i, where = len(coaches) - 1, lambda p: (p["down"], p["toGo"], p["yardsToGoal"])
+        if len(agent["plays"]) > i and where(agent["plays"][i]) == where(coaches[i]) and agent["plays"][i]["action"] < FIELD_GOAL:
+            ends[agent["result"]] += 1
+    return {"drives": sum(ends.values()), "scored": ends["touchdown"] + ends["field goal"], "stopped": ends["turnover on downs"]}
+
+
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--drives", type=int, default=10_000)
@@ -73,6 +89,7 @@ if __name__ == "__main__":
         "source": "nflverse play-by-play, 2020-2023", "start": START,
         "models": {f.name: hashlib.sha256(f.read_bytes()).hexdigest() for f in sorted(saved.MODELS.iterdir())},
         "summary": {n: summarize(simulator, p, float(simulator.evaluate(tables[n])[at]), args.drives) for n, p in choices.items()},
+        "gambles": gambles(simulator, choices, args.drives),
         "drives": [{n: record(simulator, p, seed) for n, p in choices.items()} for seed in SEEDS],
     }
     Path(args.out).write_text(json.dumps(replay, indent=1) + "\n")
