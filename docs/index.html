@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Drive replay: a Deep Q-Network calls plays</title>
-<meta name="claude:search" content="A 3D football replay of drives called by a Deep Q-Network. Watch 11 on 11 low-poly players run each recorded play, see the network's expected reward for all five calls before the snap, and compare it with a simple rule on the same random seed. Playback, speed and camera controls.">
+<meta name="claude:search" content="A 3D football replay of drives called by a Deep Q-Network. Watch 11 on 11 low-poly players run each recorded play, see the network's expected points for all five calls before the snap, and compare it with an earlier agent and real NFL coaches' calls on the same luck. Playback, speed and camera controls.">
 <meta name="description" content="Watch a Deep Q-Network call football drives in 3D and see its expected reward for every play.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cellipse cx='16' cy='16' rx='15' ry='9' fill='%237a3f1d' transform='rotate(-35 16 16)'/%3E%3Cpath d='M11 19.5l10-7' stroke='white' stroke-width='2'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -14,7 +14,7 @@
 :root{color-scheme:light;--paper:#fff;--ink:#14213a;--soft:#53607a;--rule:#d5dae3;--agent:#c93a22;--navy:#1f3568;--mark:#ffdf3d;--bar:#c9d1df}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:var(--navy);color:var(--ink);font:16px/1.45 Barlow,"Helvetica Neue",Arial,sans-serif;display:grid;grid-template-columns:minmax(0,1fr) 352px;height:100dvh;overflow:hidden}
+body{margin:0;background:var(--navy);color:var(--ink);font:16px/1.45 Barlow,"Helvetica Neue",Arial,sans-serif;display:grid;grid-template-columns:minmax(0,1fr) 372px;height:100dvh;overflow:hidden}
 h1,h2,.big{font-family:"Barlow Condensed","Arial Narrow",Arial,sans-serif;font-weight:700;margin:0;line-height:1.05}
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 :focus-visible{outline:3px solid #2456d6;outline-offset:2px}
@@ -70,12 +70,14 @@ h2{font-size:21px}
 .q div i{position:absolute;top:0;bottom:0;background:var(--bar);border-radius:0 2px 2px 0}
 .q .pick div i{background:var(--agent)}
 .q b{font-weight:inherit;text-align:right;font-variant-numeric:tabular-nums}
-.q.rule li{display:block;padding:8px 7px;min-height:0}
+.q.mixed li{grid-template-columns:78px minmax(0,1fr) 44px 42px}
+.q small{font-size:14px;color:var(--soft);text-align:right;font-variant-numeric:tabular-nums}.q .pick small{color:inherit}
+.line{display:flex;justify-content:space-between;gap:8px;font-size:14px}.line b{font-weight:600}
 .why{margin-top:8px!important;min-height:2.9em}
-.split{display:grid;gap:3px;margin-top:9px}
+.split{display:grid;gap:3px;margin-top:10px}
 .split .bar{display:flex;gap:2px;height:26px}
 .split .bar span{display:flex;align-items:center;padding-left:7px;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden}
-.td{background:var(--agent);color:#fff}.fg{background:var(--mark)}.no{background:var(--bar)}
+.td{background:var(--agent);color:#fff}.fg{background:var(--mark)}.punt{background:var(--bar)}.lost{background:var(--navy);color:#fff}
 .keys{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;margin-top:9px!important}
 .keys i{display:inline-block;width:11px;height:11px;margin-right:6px}
 a{color:#1b47b8;text-underline-offset:2px}
@@ -91,7 +93,8 @@ a{color:#1b47b8;text-underline-offset:2px}
 .film{grid-template-columns:minmax(0,1fr) 330px}
 .film .sheet{justify-content:center;padding:16px;overflow:hidden}
 .film h2{font-size:29px}.film .note{font-size:18px}.film .head{display:block}
-.film .q li{grid-template-columns:104px minmax(0,1fr) 54px;min-height:47px;font-size:20px;transition:none}
+.film .q li{grid-template-columns:98px minmax(0,1fr) 54px;min-height:47px;font-size:20px;transition:none}
+.film .q small{display:none}.film .q.mixed li{grid-template-columns:98px minmax(0,1fr) 54px}
 .film .bug b{font-size:32px}.film .bug span{font-size:20px}.film .call{font-size:38px;transition:none}
 </style>
 </head>
@@ -116,8 +119,8 @@ a{color:#1b47b8;text-underline-offset:2px}
 <aside class="sheet">
   <h1>Watch a <span style="white-space:nowrap">Deep Q-Network</span> call a drive</h1>
   <section class="pickers">
-    <table class="drives"><thead><tr><th scope="col">Trained agent</th><th scope="col">Simple rule</th></tr></thead><tbody id="drives"></tbody></table>
-    <p class="note" style="margin-top:7px">Each row starts from the same random seed.</p>
+    <table class="drives"><thead><tr id="policies"></tr></thead><tbody id="drives"></tbody></table>
+    <p class="note" style="margin-top:7px">Each row starts at the own 25 with the same luck, so only the calls differ.</p>
   </section>
   <section>
     <div class="head"><h2 id="sheetTitle"></h2><span class="note" id="unit"></span></div>
@@ -127,10 +130,12 @@ a{color:#1b47b8;text-underline-offset:2px}
   <section class="record">
     <h2 id="recordTitle"></h2>
     <div id="record"></div>
-    <p class="keys"><span><i class="td"></i>Touchdown</span><span><i class="fg"></i>Field goal</span><span><i class="no"></i>No points</span></p>
+    <p class="keys" id="keys"></p>
+    <p class="note" style="margin-top:9px">Net points subtract what the other team can expect from where it takes over.</p>
   </section>
-  <p class="note foot">Play calls, gains and rewards are recorded from the simulator, which samples 2024 NFL plays. It has no players, so their movement is animated to match each result. <a href="https://github.com/Jkrek/rl-football-play-caller">See the code on GitHub</a></p>
+  <p class="note foot">Calls, numbers and results come from a drive simulator fit to 2020–2023 NFL plays. It has no players, so their movement is animated to match each result. <a href="https://github.com/Jkrek/rl-football-play-caller">See the code on GitHub</a>. Motion data: mocap.cs.cmu.edu, funded by NSF EIA-0196217.</p>
 </aside>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <script type="module" src="./main.js"></script>
 </body>
 </html>

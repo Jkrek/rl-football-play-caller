@@ -1,12 +1,18 @@
-import { buildPlay, CALLS, describe, situation, SNAP } from './plays.js';
+import { buildPlay, CALLS, describe, RESULT, situation, SNAP } from './plays.js';
+import { loadModel } from './player.js';
 import { CAMERAS, Stage } from './scene.js';
 
 const $ = id => document.getElementById(id);
 const el = (tag, text, cls) => { const n = document.createElement(tag); if (text !== undefined) n.textContent = text; if (cls) n.className = cls; return n; };
 const REVEAL = 1.15;                // seconds into the huddle when the call is marked
-const RULES = [[p => p.down === 4 && p.yardsToGoal <= 40, '4th down inside the 40: kick'],
-  [p => p.toGo > 3, 'More than 3 yards to go: short pass'], [() => true, 'Otherwise: run']];
-const RESULT = { touchdown: 'Touchdown', 'turnover on downs': 'Turnover on downs', 'field goal': 'Field goal' };
+const POLICIES = {
+  agent: { name: 'New agent', title: 'What the agent sees', unit: 'Expected points' },
+  original: { name: 'First agent', title: 'What the first agent saw', unit: 'Its own reward units' },
+  coaches: { name: 'NFL coaches', title: 'What coaches call here', unit: 'Share of calls' },
+};
+const ENDS = [['td', 'Touchdown', ['touchdown']], ['fg', 'Field goal', ['field goal']], ['punt', 'Punt', ['punt', 'punt returned for a touchdown']], ['lost', 'Lost the ball', null]];
+const percent = p => p >= .995 ? '100%' : p < .005 ? '0%' : `${Math.round(p * 100)}%`;
+const signed = v => v.toFixed(2).replace('-', '\u2212');
 
 const state = { row: 0, policy: 'agent', index: 0, time: 0, playing: false, speed: 1, plays: [], marked: null };
 let replay, stage, dirty = true, previous = 0;
@@ -33,7 +39,7 @@ function openDrive(row, policy) {
   for (const b of $('drives').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.key === `${row}${policy}`);
   $('chips').replaceChildren(...d.plays.map((p, i) => {
     const li = el('li'), b = el('button'), s = situation(p);
-    b.append(el('i'), el('span', s.down), el('strong', p.action > 2 ? CALLS[p.action] : `${CALLS[p.action].split(' ')[0]} ${p.yards > 0 ? '+' : ''}${Math.min(p.yards, p.yardsToGoal)}`.replace('-', '\u2212')));
+    b.append(el('i'), el('span', s.down), el('strong', p.action > 2 ? CALLS[p.action] : p.turnover ? (p.turnover === 'fumble' ? 'Fumble' : 'Intercepted') : `${CALLS[p.action].split(' ')[0]} ${p.yards > 0 ? '+' : ''}${Math.min(p.yards, p.yardsToGoal)}`.replace('-', '\u2212')));
     b.onclick = () => openPlay(i);
     li.append(b);
     return li;
@@ -51,29 +57,29 @@ function openPlay(i, time = 0) {
     if (n === i) $('chips').scrollLeft = li.offsetLeft - 60;
     b.firstChild.style.width = n < i ? '100%' : '0';
   });
-  const list = $('q'), agent = state.policy === 'agent';
-  list.className = agent ? 'q' : 'q rule';
-  $('unit').textContent = agent ? 'Expected reward' : '';
-  if (agent) {
-    $('sheetTitle').textContent = 'What the agent sees';
-    const low = Math.min(0, ...p.q), span = Math.max(...p.q) - low, zero = -low / span * 100;
-    list.replaceChildren(...p.q.map((q, a) => {
-      const li = el('li'), track = el('div'), bar = el('i'), w = Math.abs(q) / span * 100;
-      bar.style.left = `${q < 0 ? zero - w : zero}%`; bar.style.width = `${w}%`;
-      track.append(bar); li.append(el('span', CALLS[a]), track, el('b', q.toFixed(2).replace('-', '\u2212')));
-      return li;
-    }));
-  } else {
-    $('sheetTitle').textContent = 'What the rule says';
-    list.replaceChildren(...RULES.map(([, text]) => el('li', text)));
-  }
+  const policy = POLICIES[state.policy], values = p.q || p.mix;
+  $('sheetTitle').textContent = policy.title;
+  $('unit').textContent = policy.unit;
+  const low = Math.min(0, ...values), span = Math.max(0, ...values) - low, zero = -low / span * 100;
+  $('q').className = state.policy === 'agent' ? 'q mixed' : 'q';
+  $('q').replaceChildren(...values.map((v, a) => {
+    const li = el('li'), track = el('div'), bar = el('i'), w = Math.abs(v) / span * 100;
+    bar.style.left = `${v < 0 ? zero - w : zero}%`; bar.style.width = `${w}%`;
+    track.append(bar);
+    li.append(el('span', CALLS[a]), track, el('b', p.q ? signed(v) : percent(v)));
+    if (state.policy === 'agent') li.append(el('small', percent(p.mix[a])));
+    return li;
+  }));
   dirty = true;
 }
 
 function why(p) {
-  if (state.policy !== 'agent') return `The rule calls a ${CALLS[p.action].toLowerCase()}.`;
-  const order = p.q.map((q, a) => [q, a]).sort((a, b) => b[0] - a[0]);
-  return `${CALLS[order[0][1]]} beats ${CALLS[order[1][1]].toLowerCase()} by ${(order[0][0] - order[1][0]).toFixed(2)}.`;
+  const call = CALLS[p.action].toLowerCase();
+  if (state.policy === 'coaches') return `Coaches call a ${call} ${percent(p.mix[p.action])} of the time in this spot.`;
+  const best = p.q.indexOf(Math.max(...p.q));
+  if (state.policy === 'original') return 'The first agent always takes its highest number. It never learned to kick or punt.';
+  return best === p.action ? `The ${call} is worth the most here. The agent calls it ${percent(p.mix[p.action])} of the time.`
+    : `The ${CALLS[best].toLowerCase()} is worth more, but the agent mixes its calls and picks a ${call} ${percent(p.mix[p.action])} of the time.`;
 }
 
 function paint() {
@@ -81,8 +87,7 @@ function paint() {
   const mark = state.time < REVEAL ? 0 : state.time < play.whistle ? 1 : 2;
   if (mark !== state.marked) {
     state.marked = mark;
-    const pick = state.policy === 'agent' ? p.action : RULES.findIndex(([test]) => test(p));
-    [...$('q').children].forEach((li, a) => li.classList.toggle('pick', mark > 0 && a === pick));
+    [...$('q').children].forEach((li, a) => li.classList.toggle('pick', mark > 0 && a === p.action));
     $('why').textContent = mark ? why(p) : '';
     $('call').textContent = mark === 1 ? CALLS[p.action] : mark ? describe(p, state.index === d.plays.length - 1, d.result) : '';
     $('call').classList.toggle('on', mark > 0);
@@ -125,17 +130,21 @@ function resize() {
 }
 
 function summary() {
-  const names = { agent: 'Trained agent', rule: 'Simple rule' };
   $('recordTitle').textContent = `Over ${replay.summary.agent.drives.toLocaleString('en-US')} drives each`;
   $('record').replaceChildren(...Object.entries(replay.summary).map(([key, s]) => {
-    const row = el('div', undefined, 'split'), bar = el('div', undefined, 'bar');
-    const td = s.results.touchdown || 0, fg = s.results['field goal'] || 0;
-    for (const [cls, n] of [['td', td], ['fg', fg], ['no', s.drives - td - fg]]) if (n) {
-      const part = el('span', `${(n / s.drives * 100).toFixed(1)}%`, cls); part.style.flex = n; bar.append(part);
+    const row = el('div', undefined, 'split'), bar = el('div', undefined, 'bar'), head = el('div', undefined, 'line');
+    let left = s.drives;
+    for (const [cls, , names] of ENDS) {
+      const n = names ? names.reduce((t, r) => t + (s.results[r] || 0), 0) : left;
+      left -= n;
+      if (!n) continue;
+      const part = el('span', `${Math.round(n / s.drives * 100)}%`, cls); part.style.flex = n; bar.append(part);
     }
-    row.append(el('span', `${names[key]}, ${s.meanPoints.toFixed(2)} points per drive`), bar);
+    head.append(el('span', POLICIES[key].name), el('b', `${signed(s.value)} net points per drive`));
+    row.append(head, bar);
     return row;
   }));
+  $('keys').replaceChildren(...ENDS.map(([cls, label]) => { const k = el('span'); k.append(el('i', undefined, cls), label); return k; }));
 }
 
 async function start() {
@@ -145,10 +154,11 @@ async function start() {
   // Field and jersey numbers are drawn once, so wait briefly for the typeface.
   await Promise.race([document.fonts.load('700 40px "Barlow Condensed"'), new Promise(r => setTimeout(r, 1500))]).catch(() => {});
 
-  $('drives').replaceChildren(...replay.drives.map((pair, row) => {
+  $('policies').replaceChildren(...Object.values(POLICIES).map(p => { const th = el('th', p.name); th.scope = 'col'; return th; }));
+  $('drives').replaceChildren(...replay.drives.map((set, row) => {
     const tr = el('tr');
-    for (const policy of ['agent', 'rule']) {
-      const td = el('td'), b = el('button', RESULT[pair[policy].result] || pair[policy].result);
+    for (const policy of Object.keys(POLICIES)) {
+      const td = el('td'), b = el('button', RESULT[set[policy].result]);
       b.dataset.key = `${row}${policy}`;
       b.onclick = () => { openDrive(row, policy); setPlaying(true); };
       td.append(b); tr.append(td);
@@ -156,7 +166,8 @@ async function start() {
     return tr;
   }));
   summary();
-  try { stage = new Stage($('view')); }
+  const model = await loadModel('./player.glb');
+  try { stage = new Stage($('view'), model); }
   catch { fail('This browser could not start WebGL, which the 3D view needs. Try a current version of Chrome, Firefox or Safari.'); return; }
 
   choices('speed', [[.5, '0.5\u00d7'], [1, '1\u00d7'], [2, '2\u00d7']], 1, v => { state.speed = v; });

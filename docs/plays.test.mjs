@@ -7,6 +7,9 @@ import { buildPlay, DT, FALL, STRIDE, X, Z } from './plays.js';
 const replay = JSON.parse(readFileSync(new URL('./drives.json', import.meta.url)));
 const recorded = replay.drives.flatMap(pair => Object.values(pair).flatMap(d => d.plays.map((p, i) => [p, d.seed + i])));
 const sweep = [];
+for (const action of [0, 1, 2]) for (const turnover of ['fumble', 'interception']) for (const yardsToGoal of [3, 20, 60, 92]) for (const seed of [1, 2, 3])
+  if (action || turnover === 'fumble') sweep.push([{ down: 2, toGo: 3, yardsToGoal, action, yards: 0, turnover, opponentStart: 100 - yardsToGoal }, seed]);
+for (const good of [true, false]) sweep.push([{ down: 4, toGo: 5, yardsToGoal: 30, action: 3, yards: 0, good }, 1]);
 for (const action of [0, 1, 2, 3, 4]) for (const yardsToGoal of [1, 4, 12, 35, 60, 80, 97])
   for (const yards of [-12, -5, -1, 0, 1, 3, 8, 15, 30, 55, 90]) for (const seed of [1, 2, 3])
     if (action < 3 || yards === 0) if (yardsToGoal - yards <= 99) sweep.push([{ down: 1, toGo: Math.min(10, yardsToGoal), yardsToGoal, action, yards }, seed]);
@@ -16,7 +19,7 @@ const at = (p, f, i, k) => p.players[(f * 22 + i) * STRIDE + k];
 test('the ball carrier goes down on the recorded yard line', () => {
   for (const [play, seed] of [...recorded, ...sweep]) {
     const p = buildPlay(play, seed);
-    if (p.tackled === null) continue;
+    if (p.tackled === null || play.turnover) continue;
     const x = at(p, Math.ceil(p.whistle / DT), p.tackled, X), spot = 100 - play.yardsToGoal + play.yards;
     assert.ok(Math.abs(x - spot) < .3, `${JSON.stringify(play)} ended at ${x}, expected ${spot}`);
   }
@@ -25,7 +28,7 @@ test('the ball carrier goes down on the recorded yard line', () => {
 test('touchdowns cross the goal line and nothing else does', () => {
   for (const [play, seed] of [...recorded, ...sweep]) {
     if (play.action > 2) continue;
-    const p = buildPlay(play, seed), scored = play.yards >= play.yardsToGoal;
+    const p = buildPlay(play, seed), scored = play.yards >= play.yardsToGoal && !play.turnover;
     assert.equal(p.touchdown, scored);
     if (scored) assert.ok(at(p, p.frames - 1, p.lead, X) > 100);
   }

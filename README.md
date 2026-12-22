@@ -4,9 +4,72 @@ When is a field goal worth more than another attempt at a first down? This proje
 
 [![The trained agent calling a touchdown drive in the 3D replay](docs/replay.gif)](https://jkrek.github.io/rl-football-play-caller/)
 
-**[Open the interactive 3D replay](https://jkrek.github.io/rl-football-play-caller/)** to step through three drives, change the camera and compare the agent with the situational rule on the same seeds. The panel shows the network's expected reward for all five plays before each snap. Calls, gains and rewards are recorded from the simulator. The simulator has no players, so their movement is animated to match each result.
+**[Open the interactive 3D replay](https://jkrek.github.io/rl-football-play-caller/)** to step through drives called by the new agent, the first agent and real NFL coaches with the same luck. The panel shows what each one is thinking before the snap. Calls, numbers and results come from the simulator. It has no players, so their movement is animated to match each result.
 
-## Which policy worked best?
+## Results
+
+The agent learns in a drive simulator fit to 135,271 plays from 2020 to 2023. It is graded on a second simulator fit only to 2024, which it never trained on. The score is **net expected points per drive** from the 25-yard line: points scored, minus what the other team can expect from where it takes over.
+
+| Policy | 2020–2023 | Held-out 2024 | 2024 gap to coaches (90% range) |
+|---|---:|---:|---:|
+| **New agent** | **1.18** | **1.25** | **+0.26 to +0.32** |
+| Real coaches' calls | 0.86 | 0.96 | |
+| Situational rule | 0.70 | 0.90 | −0.18 to −0.01 |
+| First DQN | 0.73 | 0.40 | −0.50 to −0.17 |
+| Always run | 0.65 | −0.02 | −1.10 to −0.57 |
+
+- **It is close to the best possible answer.** The simulator is small enough to solve exactly. The best policy under the same constraint scores 1.19, and all five training seeds landed within 0.01 of each other.
+- **The simulator passes an outside check.** Coaches' calls score 0.86 in it. nflverse's own expected points model gives 0.92 for the same spot.
+- **The gain comes mostly from more deep passes and fewer punts.** Real defenses would adjust to that, so treat the gap as an upper bound.
+
+[Full report](benchmarks/drive-sim.json)
+
+### What changed from the first DQN
+
+The first agent never kicked or punted. Its simulator gave short and deep passes the same results, made every field goal inside the 40 automatic and had no turnovers.
+
+| | First version | Now |
+|---|---|---|
+| Passes | One shared distribution | Separate short and deep outcomes |
+| Turnovers | None | Interceptions, fumbles and returns |
+| Field goals | Always good inside the 40 | Make rate by distance, 96% from 30 and 47% from 60 |
+| Punts | Fixed −0.5 | Real landing spots, valued by field position |
+| Reward | First downs and touchdowns | Net expected points |
+| Evaluation | Same data, one seed | Held-out season, five seeds, exact values |
+
+The agent also pays a small penalty for drifting from what coaches call. Without it, the best policy throws deep on most early downs, because past plays cannot show how a defense would respond. That unrestricted policy scores 1.96, and the number should not be believed.
+
+### Reproduce it
+
+```bash
+pip install -r requirements.txt
+pip install torch==2.7.0 --index-url https://download.pytorch.org/whl/cpu
+python -m unittest test_replay        # checks the saved models, no download
+python -m drive_sim.train             # refits everything, about 30 minutes on two CPU cores
+python export_replay.py               # records the drives in docs/drives.json
+```
+
+```mermaid
+flowchart TD
+  A[nflverse plays, 2020 to 2023] --> B[Outcome model for each call]
+  A --> C[Kicks, punts and turnovers]
+  A --> D[Model of what coaches call]
+  B --> E[Drive simulator]
+  C --> E
+  E --> F[Q-network, five seeds]
+  D --> F
+  E --> G[Exact best policy]
+  F --> H[Graded on a 2024 simulator]
+  G --> H
+```
+
+### Limits
+
+- No clock, score, penalties, weather or opponent strength. Plays from the last two minutes of each half are left out.
+- Sacks and scrambles have no recorded depth, so short and deep passes share the same pressure risk. Deep passes probably carry more.
+- Coaches choose when to call each play. The model adjusts for down, distance and field position, but not for matchups or formation.
+
+## The first version
 
 On [34,902 plays from the 2024 season](https://github.com/Jkrek/rl-football-play-caller/actions/runs/49469124797), each policy faced the same 1,000 random seeds. The simulator sampled gains from historical situations. These percentages describe simulated drives.
 
@@ -18,7 +81,7 @@ On [34,902 plays from the 2024 season](https://github.com/Jkrek/rl-football-play
 | Always pass | 3.297 | 38.3% |
 | Uniform random | 0.250 | 3.1% |
 
-The DQN trailed the situational rule by **12.6 percentage points** in scoring frequency. The environment rewards first downs and touchdowns, while the situational rule takes automatic field goals in range on fourth down. The two metrics favor different behavior. A useful follow-up would estimate kick success by distance and optimize expected points. [Inputs and results](benchmarks/nfl-2024.json)
+The DQN trailed the situational rule by **12.6 percentage points** in scoring frequency. The environment rewards first downs and touchdowns, while the situational rule takes automatic field goals in range on fourth down. The two metrics favor different behavior. [Inputs and results](benchmarks/nfl-2024.json)
 
 ## Try the simulator
 
@@ -47,9 +110,11 @@ These are **simulator checks** on seeds 0–499 with [toy yardage distributions]
 python -m http.server --directory docs
 ```
 
-Open http://localhost:8000. The recorded drives are in [docs/drives.json](docs/drives.json). To record different ones, change `SEEDS` in [export_replay.py](export_replay.py) and run it with the base requirements and PyTorch 2.7 installed. [tools/record_gif.py](tools/record_gif.py) makes the GIF above.
+Open http://localhost:8000. To record different drives, change `SEEDS` in [export_replay.py](export_replay.py). [tools/record_gif.py](tools/record_gif.py) makes the GIF above.
 
-## Train and evaluate on historical play distributions
+The player is modeled, rigged and animated in Blender by [tools/player/build.py](tools/player/build.py), which exports [docs/player.glb](docs/player.glb). The motion data was obtained from [mocap.cs.cmu.edu](http://mocap.cs.cmu.edu). The database was created with funding from NSF EIA-0196217.
+
+## Train and evaluate the first version
 
 ```bash
 pip install -r requirements-training.txt
@@ -71,12 +136,11 @@ flowchart TD
   C --> G[Drive reward and points scored]
 ```
 
-## Design choices and limitations
+## Design choices in the first version
 
 - Each drive starts at the offense’s 20. A first down earns one reward unit, a touchdown adds six and a turnover on downs costs three. A punt ends the drive for −0.5. Drives stop after 30 plays.
 - Both pass actions currently use the same empirical pass distribution. Sparse buckets drop the field-position constraint, then fall back to a small random gain or loss.
 - There is no clock, opposing possession or defensive response. A field goal always succeeds within 40 yards of the goal line. Reward and scoreboard points measure different things.
-- A stronger evaluation would reserve a season for simulation, split short and deep pass samples, estimate kick probability and compare several training seeds against the situational policy.
 
 ## Frozen policy evaluation
 

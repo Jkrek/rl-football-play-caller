@@ -1,10 +1,8 @@
 // The stadium, the 22 players and the camera.
-import * as THREE from './vendor/three.module.min.js';
-import { BLOCK, ARMS_UP, CROUCH, DT, FALL, HEADING, NUMBERS, PHASE, SPEED, STRIDE, THROW, X, Z } from './plays.js';
+import * as THREE from 'three';
+import { Team } from './player.js';
+import { DT } from './plays.js';
 
-const OFFENSE = { jersey: '#e2492f', helmet: '#fbf7ee', pants: '#fbf7ee', trim: '#8f2416', mask: '#8f2416', number: '#ffffff' };
-const DEFENSE = { jersey: '#1f3568', helmet: '#1f3568', pants: '#c3ccda', trim: '#f2c230', mask: '#dfe4ec', number: '#ffffff' };
-const SKIN = ['#8d5a3b', '#c68d63', '#6b4128', '#e0ac82'];
 const HALF = 26.667;                 // half the field's width in yards
 const { cos, sin, max, min, PI } = Math;
 const mix = (a, b, t) => a + (b - a) * t;
@@ -31,131 +29,6 @@ function merge(parts) {
 
 const box = (x, y, z) => new THREE.BoxGeometry(x, y, z);
 const tube = (top, bottom, h, n = 7) => new THREE.CylinderGeometry(top, bottom, h, n);
-
-// Players face +x. Limbs hang from their joint, so each geometry starts at y = 0.
-function kit(team) {
-  const torso = tube(.3, .23, .56, 8); torso.scale(.78, 1, 1.15);
-  const hips = tube(.24, .23, .24, 8); hips.scale(.85, 1, 1.1);
-  const pads = new THREE.SphereGeometry(.42, 10, 5, 0, PI * 2, 0, PI / 2); pads.scale(.68, .58, 1.12);
-  return {
-    torso: merge([
-      [hips, team.pants, 0, .06, 0], [torso, team.jersey, 0, .42, 0], [pads, team.jersey, 0, .6, 0],
-      [box(.3, .05, .5), team.trim, 0, .17, 0],
-      [new THREE.SphereGeometry(.225, 14, 11), team.helmet, .04, 1.04, 0],
-      [new THREE.TorusGeometry(.214, .02, 5, 18, PI * .85), team.trim, .04, 1.04, 0, 0, 0, .8],
-      [box(.08, .2, .27), '#6b4530', .22, .97, 0], [box(.02, .045, .2), '#1b1f29', .262, 1.02, 0],
-      ...[.96, .89].map(y => [box(.05, .028, .3), team.mask, .31, y, 0]), [box(.04, .13, .028), team.mask, .325, .925, 0],
-      ...[-.15, .15].map(z => [box(.16, .028, .028), team.mask, .25, .925, z]),
-    ]),
-    upperArm: merge([[tube(.12, .095, .34), team.jersey, 0, -.15, 0]]),
-    foreArm: merge([[tube(.075, .06, .3), '#ffffff', 0, -.15, 0], [new THREE.SphereGeometry(.08, 7, 5), '#ffffff', 0, -.33, 0]]),
-    thigh: merge([[tube(.155, .115, .5), team.pants, 0, -.24, 0]]),
-    shin: merge([[tube(.11, .075, .44), team.jersey, 0, -.22, 0], [box(.3, .11, .13), '#22252d', .07, -.47, 0]]),
-  };
-}
-
-function numberTexture(n, ink) {
-  const c = document.createElement('canvas'); c.width = 128; c.height = 96;
-  const g = c.getContext('2d');
-  g.font = '700 92px "Barlow Condensed", "Arial Narrow", sans-serif';
-  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = ink; g.fillText(n, 64, 52);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  return t;
-}
-
-class Players {
-  constructor(scene) {
-    this.rigs = [];
-    this.batches = [];
-    const material = new THREE.MeshLambertMaterial({ vertexColors: true });
-    [OFFENSE, DEFENSE].forEach((team, side) => {
-      const parts = kit(team), batch = {};
-      for (const [name, geometry] of Object.entries(parts)) {
-        const count = name === 'torso' ? 11 : 22;
-        const mesh = new THREE.InstancedMesh(geometry, material, count);
-        mesh.castShadow = true; mesh.frustumCulled = false;
-        if (name === 'foreArm') for (let i = 0; i < 22; i++) mesh.setColorAt(i, new THREE.Color(SKIN[((i >> 1) * 7 + side * 3) % 4]));
-        scene.add(mesh); batch[name] = mesh;
-      }
-      this.batches.push(batch);
-      for (let i = 0; i < 11; i++) this.rigs.push(this.rig(scene, NUMBERS[side * 11 + i], team, side * 11 + i));
-    });
-  }
-
-  rig(scene, number, team, index) {
-    const node = (parent, x, y, z) => { const o = new THREE.Object3D(); o.position.set(x, y, z); parent.add(o); return o; };
-    const root = new THREE.Object3D(); scene.add(root);
-    const tilt = node(root, 0, 0, 0), hip = node(tilt, 0, 1, 0), torso = node(hip, 0, 0, 0);
-    const r = { root, tilt, hip, torso, arms: [], legs: [] };
-    for (const side of [-1, 1]) {
-      const shoulder = node(torso, 0, .7, side * .42), elbow = node(shoulder, 0, -.32, 0);
-      const joint = node(hip, 0, 0, side * .145), knee = node(joint, 0, -.48, 0);
-      r.arms.push([shoulder, elbow]); r.legs.push([joint, knee]);
-    }
-    const label = new THREE.MeshLambertMaterial({ map: numberTexture(number, team.number), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
-    for (const [x, turn] of [[.262, PI / 2], [-.262, -PI / 2]]) {
-      const plane = new THREE.Mesh(new THREE.PlaneGeometry(.52, .39), label);
-      plane.position.set(x, .47, 0); plane.rotation.y = turn; torso.add(plane);
-    }
-    // Linemen are bigger.
-    const big = index < 5 || (index > 10 && index < 15);
-    root.scale.set(big ? 1.16 : 1.04, 1.04, big ? 1.16 : 1.04);
-    return r;
-  }
-
-  pose(data, frame, blend, limit) {
-    const a = frame * 22 * STRIDE, b = min(frame + 1, limit - 1) * 22 * STRIDE;
-    this.rigs.forEach((r, i) => {
-      const v = k => mix(data[a + i * STRIDE + k], data[b + i * STRIDE + k], blend);
-      let turn = data[b + i * STRIDE + HEADING] - data[a + i * STRIDE + HEADING];
-      turn = Math.atan2(sin(turn), cos(turn));
-      const heading = data[a + i * STRIDE + HEADING] + turn * blend;
-      const run = min(v(SPEED) / 6.5, 1.15), phase = v(PHASE), crouch = v(CROUCH), block = v(BLOCK), fall = v(FALL), up = v(ARMS_UP), pass = v(THROW);
-      const upright = 1 - fall;
-      const lean = (.1 + .26 * run) * (1 - crouch) + crouch * .98 + block * .22;
-
-      r.root.position.set(v(X), 0, v(Z));
-      r.root.rotation.y = -heading;
-      r.torso.rotation.set(sin(phase) * .07 * run, -sin(phase) * .16 * run, -lean * upright);
-
-      let height = 0;
-      r.legs.forEach(([hip, knee], n) => {
-        const p = phase + n * PI;
-        const swing = sin(p) * .82 * run + .1 * run, lift = (.2 + .95 * max(0, cos(p))) * run;
-        const thigh = mix(swing + block * .3 + .04, 1.12, crouch) * upright + fall * (n ? .55 : .1);
-        const bend = mix(lift + block * .5 + .08, 1.62, crouch) * upright + fall * (n ? 1 : .3);
-        hip.rotation.set((n ? -1 : 1) * -(crouch * .22 + block * .12 + .03), 0, thigh);
-        knee.rotation.z = -bend;
-        height = max(height, .48 * cos(thigh) + .5 * cos(thigh - bend));
-      });
-      r.hip.position.y = mix(height + Math.abs(cos(phase)) * .06 * run, .28, fall);
-      r.tilt.rotation.z = -1.42 * fall;
-
-      r.arms.forEach(([shoulder, elbow], n) => {
-        const p = phase + (n ? 0 : PI), side = n ? 1 : -1;
-        let raise = sin(p) * .75 * run + .08, bend = .3 + 1.15 * run, out = .1;
-        raise = mix(raise, n ? .95 : 1.05, crouch); bend = mix(bend, .15, crouch);
-        raise = mix(raise, 1.25, block); bend = mix(bend, .55, block);
-        const carrying = this.carrier === i && !pass;
-        if (carrying && (i === 5 || n)) { raise = mix(.35, 2.2, fall * .3); bend = i === 5 ? 1.9 : 1.75; out = i === 5 ? -.25 : .02; }
-        if (pass > 0 && pass < 1 && n) { const w = pass < .5 ? pass / .5 : 1; raise = pass < .5 ? mix(.9, 2.6, w) : mix(2.6, .4, (pass - .5) / .5); bend = pass < .5 ? mix(1.8, 1.7, w) : .2; }
-        raise = mix(raise, 2.75, up); bend = mix(bend, .25, up); out = mix(out, .22, up);
-        raise = mix(raise, 2.1, fall); bend = mix(bend, .5, fall);
-        shoulder.rotation.set(-side * out, 0, raise + lean * upright * .55);
-        elbow.rotation.z = bend;
-      });
-
-      r.root.updateMatrixWorld(true);
-      const batch = this.batches[i < 11 ? 0 : 1], k = i % 11;
-      batch.torso.setMatrixAt(k, r.torso.matrixWorld);
-      for (const n of [0, 1]) {
-        batch.upperArm.setMatrixAt(k * 2 + n, r.arms[n][0].matrixWorld); batch.foreArm.setMatrixAt(k * 2 + n, r.arms[n][1].matrixWorld);
-        batch.thigh.setMatrixAt(k * 2 + n, r.legs[n][0].matrixWorld); batch.shin.setMatrixAt(k * 2 + n, r.legs[n][1].matrixWorld);
-      }
-    });
-    for (const batch of this.batches) for (const mesh of Object.values(batch)) mesh.instanceMatrix.needsUpdate = true;
-  }
-}
 
 function fieldTexture(size) {
   const S = size / 120, c = document.createElement('canvas');
@@ -229,7 +102,8 @@ export const CAMERAS = {
 };
 
 export class Stage {
-  constructor(canvas) {
+  // `model` is the loaded docs/player.glb.
+  constructor(canvas, model) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -252,10 +126,7 @@ export class Stage {
     };
     this.scrimmage = marker('#2456d6', 1); this.firstDown = marker('#ffd21f', 2);
 
-    const shape = new THREE.SphereGeometry(.165, 12, 9); shape.scale(1.75, 1, 1);
-    this.ball = new THREE.Mesh(merge([[shape, '#7a3f1d'], [box(.2, .02, .03), '#ffffff', 0, .165, 0]]), new THREE.MeshLambertMaterial({ vertexColors: true }));
-    this.ball.castShadow = true; scene.add(this.ball);
-    this.players = new Players(scene);
+    this.team = new Team(scene, model, this.renderer.capabilities.getMaxAnisotropy());
 
     this.camera = new THREE.PerspectiveCamera(46, 16 / 9, .3, 400);
     this.setCamera('behind');
@@ -275,11 +146,7 @@ export class Stage {
 
   show(play, time) {
     const at = min(max(time / DT, 0), play.frames - 1), f = Math.floor(at), g = min(f + 1, play.frames - 1), u = at - f;
-    this.players.carrier = play.holderAt(time);
-    this.players.pose(play.players, f, u, play.frames);
-    const b = k => mix(play.ball[f * 6 + k], play.ball[g * 6 + k], u);
-    this.ball.position.set(b(0), b(1), b(2));
-    this.ball.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), new THREE.Vector3(b(3), b(4), b(5) || 1e-4).normalize());
+    this.team.pose(play, time, f, g, u);
     this.scrimmage.position.x = play.scrimmage;
     this.firstDown.position.x = play.firstDown; this.firstDown.visible = play.firstDown < 100;
 
@@ -291,7 +158,7 @@ export class Stage {
     this.camera.position.set(tx - cos(v.yaw) * cos(v.pitch) * d * push, max(1, .8 + sin(v.pitch) * d * push), tz - sin(v.yaw) * cos(v.pitch) * d * push);
     this.camera.fov = v.fov; this.camera.updateProjectionMatrix();
     // Tip the camera up a little to keep a high ball in the picture.
-    this.camera.lookAt(tx, .8 + max(0, this.ball.position.y - 2) * (play.kick ? .75 : .3), tz);
+    this.camera.lookAt(tx, .8 + max(0, this.team.ball.position.y - 2) * (play.kick ? .75 : .3), tz);
     this.sun.position.set(x - 24, 38, z + 30); this.sun.target.position.set(x + 4, 0, z);
     this.renderer.render(this.scene, this.camera);
   }

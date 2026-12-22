@@ -10,9 +10,9 @@
 export const DT = 1 / 30;
 export const SNAP = 2.4;            // seconds of huddle break before the snap
 export const AFTER = 1.6;           // seconds shown after the whistle
-export const STRIDE = 10;           // values stored per player per frame
+export const STRIDE = 12;           // values stored per player per frame
 export const X = 0, Z = 1, HEADING = 2, PHASE = 3, SPEED = 4,
-  CROUCH = 5, BLOCK = 6, FALL = 7, ARMS_UP = 8, THROW = 9;
+  CROUCH = 5, BLOCK = 6, FALL = 7, ARMS_UP = 8, THROW = 9, CATCH = 10, BACKWARD = 11;
 export const CALLS = ['Run', 'Short pass', 'Deep pass', 'Field goal', 'Punt'];
 export const NUMBERS = [72, 65, 58, 66, 77, 7, 28, 84, 11, 81, 15, 94, 97, 91, 55, 52, 45, 59, 24, 21, 33, 36];
 
@@ -84,9 +84,9 @@ function script(play, L, start, rnd) {
   const qb = start[QB];
 
   if (action === FIELD_GOAL || action === PUNT) {
-    const punt = action === PUNT, kicker = start[RB], spot = punt ? { x: L - 12, z: 0 } : { x: L - 7, z: 0 };
-    const kick = punt ? 1.7 : 1.35, good = !punt && yardsToGoal <= 40;
-    const landing = punt ? { x: Math.min(L + 42, 97), z: 6 } : { x: good ? 113 : 103, z: good ? .4 : 3 };
+    const punt = action === PUNT, home = play.opponentStart ?? 80, kicker = start[RB], spot = punt ? { x: L - 12, z: 0 } : { x: L - 7, z: 0 };
+    const kick = punt ? 1.7 : 1.35, good = !punt && (play.good ?? yardsToGoal <= 40);
+    const landing = punt ? { x: home === 80 ? 104 : Math.max(home, L + 8), z: 6 } : { x: good ? 113 : 103, z: good ? .4 : 3 };
     const range = landing.x - spot.x, flight = punt ? 3.6 : range / 21;
     s.paths[RB] = path(punt ? [[0, kicker.x, 0], [1, kicker.x, 0], [kick, spot.x, 0], [kick + .5, spot.x + 1, 0]]
       : [[0, kicker.x, kicker.z], [.55, kicker.x, kicker.z], [kick, spot.x - .5, -.35], [kick + .6, spot.x + 1, .1]]);
@@ -106,7 +106,8 @@ function script(play, L, start, rnd) {
     return s;
   }
 
-  const toEndZone = 100 + Math.min(4 + rnd() * 2, 7);
+  const toEndZone = 100 + Math.min(4 + rnd() * 2, 7), lost = play.turnover;
+  if (lost === 'fumble') return fumble(s, play, L, start, rnd);
 
   if (action === RUN) {
     const back = start[RB], hole = (rnd() < .5 ? -1 : 1) * (gain > 7 ? 2.4 + rnd() * 3 : .6 + rnd() * 2);
@@ -147,7 +148,7 @@ function script(play, L, start, rnd) {
     return s;
   }
 
-  const incomplete = gain === 0 && !touchdown, deep = action === DEEP;
+  const picked = lost === 'interception', incomplete = gain === 0 && !touchdown, deep = action === DEEP;
   const wide = rnd() < .5 ? WX : WZ;
   let target, air;
   if (incomplete) { target = deep ? wide : [SLOT, TE, WZ][Math.floor(rnd() * 3)]; air = deep ? 17 + rnd() * 9 : 6 + rnd() * 5; }
@@ -168,6 +169,7 @@ function script(play, L, start, rnd) {
   const points = [[0, from.x, from.z], [.12, from.x, from.z], [caught * .64, stem, from.z + inward * .4], [caught, spot.x, spot.z]];
 
   s.lead = target;
+  s.picked = picked;
   s.thrown = thrown; s.caught = caught; s.spot = spot; s.incomplete = incomplete;
   s.paths[QB] = path([[0, qb.x, 0], [.3, qb.x, 0], [1.15, L - 7.6, .1], [Math.max(1.5, thrown - .15), release.x, release.z], [thrown + .6, release.x + .5, release.z]]);
   const lead = { x: spot.x + (incomplete ? 1.3 : .25), z: spot.z + (incomplete ? inward * .5 : 0) };
@@ -181,7 +183,17 @@ function script(play, L, start, rnd) {
     return { x: lead.x + vx * slide, y, z: lead.z + inward * .4 * slide, tumble: after > drop };
   };
 
-  if (incomplete) {
+  if (picked) {
+    // The defender covering the target gets there first and brings the ball back a little.
+    const thief = s.thief = { [WX]: 18, [WZ]: 19, [SLOT]: 15, [TE]: 17 }[target], d = start[thief];
+    s.whistle = caught + 1.1;
+    s.finish = { x: spot.x - 5, z: spot.z + inward * 3 };
+    s.paths[thief] = path([[0, d.x, d.z], [caught * .5, lerp(d.x, spot.x, .6) + 1, lerp(d.z, spot.z, .5)], [caught, lead.x, lead.z], [s.whistle, s.finish.x, s.finish.z]]);
+    s.possession = [[0, 'snap'], [.32, QB], [thrown, 'air'], [caught, thief]];
+    s.tackle = thief;
+    s.release = target;
+    points[points.length - 1][1] -= 1.2;
+  } else if (incomplete) {
     points.push([caught + .8, Math.min(spot.x + 2.4, 109), spot.z + inward * .8]);
     s.whistle = caught + .45;
     s.possession = [[0, 'snap'], [.32, QB], [thrown, 'air']];
@@ -212,7 +224,27 @@ function script(play, L, start, rnd) {
   return s;
 }
 
+// A ball carrier or passer loses the ball, and the nearest defender falls on it.
+function fumble(s, play, L, start, rnd) {
+  const run = play.action === RUN, side = rnd() < .5 ? -1 : 1, who = run ? RB : QB, a = start[who];
+  s.lead = s.tackle = who;
+  s.finish = { x: run ? L + 1.5 : L - 6.5, z: side * (1 + rnd()) };
+  s.whistle = run ? 1.9 : 2.6;
+  s.paths[who] = path(run ? [[0, a.x, a.z], [.22, a.x, a.z], [.75, L - 4.2, .55], [1.45, L - .6, s.finish.z], [s.whistle, s.finish.x, s.finish.z]]
+    : [[0, a.x, 0], [.35, a.x, 0], [1.5, L - 7, side * .4], [s.whistle, s.finish.x, s.finish.z]]);
+  if (run) s.paths[QB] = path([[0, start[QB].x, 0], [.75, start[QB].x + .2, -.1], [2.2, start[QB].x - 1.6, -side * 2]]);
+  s.hole = s.finish.z; s.gain = 0;
+  const loose = s.whistle - .12;
+  s.possession = run ? [[0, 'snap'], [.32, QB], [.75, RB], [loose, 'loose']] : [[0, 'snap'], [.32, QB], [loose, 'loose']];
+  s.looseBall = t => {
+    const after = t - loose, roll = 1 - Math.exp(-after * 2.4);
+    return { x: s.finish.x - 1.9 * roll, y: .2 + Math.abs(Math.cos(after * 6.5)) * 1.1 * Math.exp(-after * 3.2), z: s.finish.z + side * 1.3 * roll, tumble: after < 1 };
+  };
+  return s;
+}
+
 function pickTacklers(s, start, L) {
+  if (s.thief) return [s.lead];
   if (s.tackle === null || s.tackle === undefined) return [];
   const sack = s.tackle === QB, stuffed = s.action === RUN && s.gain <= 2;
   const pool = sack ? [11, 12, 13, 14] : stuffed ? [12, 13, 16] : [15, 16, 17, 18, 19, 20, 21];
@@ -312,9 +344,12 @@ export function buildPlay(play, seed = 1) {
         body.forEach((b, i) => { if (i < 11 && i !== lead && dist(b, carrier) < 26) { goal[i] = { x: carrier.x - 1.4 - (i % 3) * .8, z: carrier.z + ((i % 5) - 2) * 1.1 }; limit[i] = 5; } });
       }
 
+      // After an interception the receivers turn into tacklers.
+      if (s.thief && t > s.caught && !over) for (let i = 6; i < 11; i++) if (!s.paths[i] || i === s.release) goal[i] = s.finish;
+
       body.forEach((b, i) => {
-        const scripted = s.paths[i];
-        if (scripted && !(over && i !== lead)) {
+        const scripted = i === s.release && t > s.caught ? null : s.paths[i];
+        if (scripted && !(over && i !== (s.thief ?? lead))) {
           const p = scripted(t);
           b.x = p.x; b.z = p.z;
         } else {
@@ -340,7 +375,7 @@ export function buildPlay(play, seed = 1) {
       for (let i = 0; i < 22; i++) for (let j = i + 1; j < 22; j++) {
         const a = body[i], b = body[j], d = dist(a, b), room = tacklers.includes(j) && i === s.tackle ? .55 : .82;
         if (d >= room || d < .001) continue;
-        const fixA = !!s.paths[i] && !over, fixB = !!s.paths[j] && !over || (tacklers.includes(j) && i === s.tackle);
+        const fixA = !!s.paths[i] && !over && !(i === s.release && t > s.caught), fixB = !!s.paths[j] && !over || (tacklers.includes(j) && i === s.tackle);
         const px = (b.x - a.x) / d, pz = (b.z - a.z) / d, gap = Math.min(room - d, 4 * DT);
         if (!fixA) { const w = fixB ? 1 : .5; a.x -= px * gap * w; a.z -= pz * gap * w; }
         if (!fixB) { const w = fixA ? 1 : .5; b.x += px * gap * w; b.z += pz * gap * w; }
@@ -352,7 +387,7 @@ export function buildPlay(play, seed = 1) {
       }
       if (s.caught) {
         const reach = ease((t - s.caught + .4) / .25) * (1 - ease((t - s.caught - .05) / .25));
-        body[lead].up = reach;
+        body[s.thief ?? lead].grab = reach;
         if (s.incomplete) for (let i = 15; i < 22; i++) if (dist(body[i], body[lead]) < 2.6) body[i].up = reach;
       }
       if (s.touchdown && over) body.forEach((b, i) => { if (i < 11 && (i === lead || dist(b, carrier) < 9)) b.up = ease((t - s.whistle) / .5) * (i === lead ? 1 : .85); });
@@ -366,6 +401,7 @@ export function buildPlay(play, seed = 1) {
     else if (kicking) p = s.ball(t);
     else if (holder === 'snap') { const u = t / .32; p = { x: lerp(L - .1, body[QB].x + .35, u), y: lerp(.3, 1.25, u), z: 0 }; }
     else if (holder === 'air') p = s.ballFlight(t);
+    else if (holder === 'loose') p = s.looseBall(t);
     else {
       const b = body[holder], h = b.heading, tuck = holder === QB ? .12 : .3;
       p = { x: b.x + Math.cos(h) * .28 - Math.sin(h) * tuck, y: lerp(1.28, .3, b.fall), z: b.z + Math.sin(h) * .28 + Math.cos(h) * tuck, held: h };
@@ -385,13 +421,16 @@ export function buildPlay(play, seed = 1) {
       const turn = Math.atan2(Math.sin(want - b.heading), Math.cos(want - b.heading));
       if (b.fall < .2) b.heading += clamp(turn, -11 * DT, 11 * DT);
       const forward = dx * Math.cos(b.heading) + dz * Math.sin(b.heading);
-      b.phase += (forward < -.01 ? -1 : 1) * Math.hypot(dx, dz) * 2.5;
       b.shown = lerp(b.shown || 0, v, .35);
+      b.back = lerp(b.back || 0, forward < -.35 * Math.hypot(dx, dz) && v > .4 ? 1 : 0, .2);
+      // Strides lengthen with speed, so feet stay planted. PHASE counts whole strides.
+      b.phase += Math.hypot(dx, dz) / lerp(clamp(1.6 + .28 * b.shown, 1.6, 4.1), 1.3 + .1 * b.shown, b.back);
       const o = (f * 22 + i) * STRIDE;
       players[o + X] = b.x; players[o + Z] = b.z * mirror; players[o + HEADING] = b.heading * mirror;
       players[o + PHASE] = b.phase; players[o + SPEED] = b.shown; players[o + CROUCH] = b.crouch;
       players[o + BLOCK] = live && !over ? b.block : b.block * .5; players[o + FALL] = b.fall; players[o + ARMS_UP] = b.up;
-      players[o + THROW] = i === QB && s.thrown ? clamp((t - s.thrown + .45) / .8, 0, 1) : 0;
+      players[o + THROW] = i === QB && s.thrown ? clamp((t - s.thrown + .62) / 1.15, 0, 1) : 0;
+      players[o + CATCH] = b.grab || 0; players[o + BACKWARD] = b.back;
     });
     let dx = 1, dy = 0, dz = 0;
     if (p.held !== undefined) { dx = Math.cos(p.held); dz = Math.sin(p.held); }
@@ -419,7 +458,7 @@ export function buildPlay(play, seed = 1) {
     snap: SNAP, whistle: SNAP + s.whistle, duration: (frames - 1) * DT,
     touchdown: s.touchdown, tackled: s.tackle ?? null, tacklers, lead: lead ?? null,
     passer: s.thrown ? { thrown: SNAP + s.thrown, caught: SNAP + s.caught } : null,
-    kick: !!kicking, incomplete: !!s.incomplete, sack: s.tackle === QB, holderAt: t => kicking ? null : holderAt(t - SNAP),
+    kick: !!kicking, incomplete: !!s.incomplete, sack: s.tackle === QB, turnover: play.turnover || null, thief: s.thief ?? null, holderAt: t => kicking ? null : holderAt(t - SNAP),
   };
 }
 
@@ -433,14 +472,20 @@ export function situation(play) {
   return { down: `${ORDINAL[play.down]} and ${goal ? 'goal' : play.toGo}`, where };
 }
 
+export const RESULT = {
+  touchdown: 'Touchdown', 'field goal': 'Field goal', 'missed field goal': 'Missed field goal', punt: 'Punt',
+  'turnover on downs': 'Turnover on downs', interception: 'Interception', fumble: 'Fumble', safety: 'Safety',
+  'returned for a touchdown': 'Turnover returned for a score', 'punt returned for a touchdown': 'Punt returned for a score', 'play limit': 'Still driving',
+};
+
 export function describe(play, isLast, result) {
-  const gain = Math.min(play.yards, play.yardsToGoal);
-  if (play.action === FIELD_GOAL) return result === 'field goal' ? `${play.yardsToGoal + 17}-yard field goal is good` : 'Field goal missed';
-  if (play.action === PUNT) return 'Punt';
+  const gain = Math.min(play.yards, play.yardsToGoal), call = CALLS[play.action];
+  if (play.action === FIELD_GOAL) return `${play.yardsToGoal + 18}-yard field goal is ${result === 'field goal' ? 'good' : 'no good'}`;
+  if (play.action === PUNT) return play.opponentStart === 80 ? 'Punt, touchback' : 'Punt';
+  if (play.turnover) return play.turnover === 'interception' ? `${call} intercepted` : play.action === RUN ? 'Run, fumble lost' : 'Sacked, fumble lost';
   let text = play.action === RUN ? (gain < 0 ? `Run, loss of ${-gain}` : gain ? `Run for ${yards(gain)}` : 'Run, no gain')
-    : gain < 0 ? `Sacked, loss of ${-gain}` : gain ? `${CALLS[play.action]} for ${yards(gain)}` : `${CALLS[play.action]} incomplete`;
-  if (isLast && result === 'touchdown') text += ', touchdown';
-  else if (isLast && result === 'turnover on downs') text += ', turnover on downs';
+    : gain < 0 ? `Sacked, loss of ${-gain}` : gain ? `${call} for ${yards(gain)}` : `${call} incomplete`;
+  if (isLast && result !== 'play limit') text += `, ${RESULT[result].toLowerCase()}`;
   else if (gain >= play.toGo) text += ', first down';
   return text;
 }

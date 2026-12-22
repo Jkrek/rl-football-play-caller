@@ -1,0 +1,138 @@
+{
+ "metric": "net expected points per drive from 1st and 10 at the own 25",
+ "train_seasons": [
+  2020,
+  2021,
+  2022,
+  2023
+ ],
+ "held_out_season": [
+  2024
+ ],
+ "train_plays": 135271,
+ "held_out_plays": 33560,
+ "nflverse_expected_points_at_start": 0.921910255379478,
+ "outcome_model_held_out_loss": 2.875129461288452,
+ "penalty": 0.3,
+ "shipped_seed": 1,
+ "seeds": [
+  {
+   "seed": 0,
+   "train": 1.1804045442612379,
+   "held_out_2024": 1.2509195565510716,
+   "mean_q_error": {
+    "Run": 0.06,
+    "Short pass": 0.074,
+    "Deep pass": 0.064,
+    "Field goal": 0.122,
+    "Punt": 0.059
+   }
+  },
+  {
+   "seed": 1,
+   "train": 1.1824574908511494,
+   "held_out_2024": 1.2513587948498777,
+   "mean_q_error": {
+    "Run": 0.056,
+    "Short pass": 0.066,
+    "Deep pass": 0.058,
+    "Field goal": 0.208,
+    "Punt": 0.063
+   }
+  },
+  {
+   "seed": 2,
+   "train": 1.1760627287470105,
+   "held_out_2024": 1.2457458541681956,
+   "mean_q_error": {
+    "Run": 0.06,
+    "Short pass": 0.068,
+    "Deep pass": 0.058,
+    "Field goal": 0.168,
+    "Punt": 0.061
+   }
+  },
+  {
+   "seed": 3,
+   "train": 1.1810873836362386,
+   "held_out_2024": 1.2489622152022177,
+   "mean_q_error": {
+    "Run": 0.061,
+    "Short pass": 0.075,
+    "Deep pass": 0.061,
+    "Field goal": 0.152,
+    "Punt": 0.059
+   }
+  },
+  {
+   "seed": 4,
+   "train": 1.1816991138904982,
+   "held_out_2024": 1.2484199828410867,
+   "mean_q_error": {
+    "Run": 0.061,
+    "Short pass": 0.074,
+    "Deep pass": 0.058,
+    "Field goal": 0.147,
+    "Punt": 0.06
+   }
+  }
+ ],
+ "policies": {
+  "agent": {
+   "train": 1.1824574908511494,
+   "held_out_2024": 1.2513587948498777,
+   "edge_over_coaches_2024_90pct": [
+    0.262,
+    0.318
+   ]
+  },
+  "coaches": {
+   "train": 0.8564343688820747,
+   "held_out_2024": 0.9590461247075225,
+   "edge_over_coaches_2024_90pct": [
+    0.0,
+    0.0
+   ]
+  },
+  "original agent": {
+   "train": 0.7263545585713835,
+   "held_out_2024": 0.400969665553761,
+   "edge_over_coaches_2024_90pct": [
+    -0.499,
+    -0.166
+   ]
+  },
+  "always run": {
+   "train": 0.6454605080064314,
+   "held_out_2024": -0.024855565237446343,
+   "edge_over_coaches_2024_90pct": [
+    -1.1,
+    -0.57
+   ]
+  },
+  "situational rule": {
+   "train": 0.7002194899811306,
+   "held_out_2024": 0.9013229094030206,
+   "edge_over_coaches_2024_90pct": [
+    -0.179,
+    -0.013
+   ]
+  },
+  "exact best near coaches": {
+   "train": 1.1876867377737803,
+   "held_out_2024": 1.2564154527981475,
+   "edge_over_coaches_2024_90pct": [
+    0.265,
+    0.321
+   ]
+  },
+  "exact best, unrestricted": {
+   "train": 1.9632516108599556,
+   "held_out_2024": 1.8780251857696741,
+   "edge_over_coaches_2024_90pct": [
+    0.776,
+    1.089
+   ]
+  }
+ }
+}

@@ -22,3 +22,6 @@ frames/
 
 .vscode/
 .idea/
+
+# nflverse downloads
+data/
