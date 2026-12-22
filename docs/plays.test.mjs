@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { buildPlay, DT, FALL, STRIDE, X, Z } from './plays.js';
+import { buildPlay, DT, FALL, HEADING, STRIDE, WRAP, X, Z } from './plays.js';
 
 const replay = JSON.parse(readFileSync(new URL('./drives.json', import.meta.url)));
 const motion = JSON.parse(readFileSync(new URL('./motion.json', import.meta.url)));
@@ -59,6 +59,27 @@ test('a defender is there for every recorded tackle', () => {
     const near = Math.min(...p.tacklers.map(i => Math.hypot(at(p, f, i, X) - at(p, f, p.tackled, X), at(p, f, i, Z) - at(p, f, p.tackled, Z))));
     assert.ok(near < 1.6, `nearest tackler ${near.toFixed(1)} yards away in ${JSON.stringify(play)}`);
     assert.ok(at(p, p.frames - 1, p.tackled, FALL) > .9);
+  }
+});
+
+test('a completed pass meets the catcher in front of his chest', () => {
+  for (const [play, seed, motion] of recorded) {
+    const p = buildPlay(play, seed, motion);
+    if (!p.passer || p.incomplete) continue;
+    const f = Math.round(p.passer.caught / DT), i = p.thief ?? p.lead, h = at(p, f, i, HEADING);
+    const x = p.passer.meet[0] - at(p, f, i, X), z = p.passer.meet[2] - at(p, f, i, Z);
+    const ahead = x * Math.cos(h) + z * Math.sin(h), across = x * Math.sin(h) - z * Math.cos(h);
+    assert.ok(ahead > .1 && ahead < .75 && Math.abs(across) < .35, `ball ${ahead.toFixed(2)} ahead and ${across.toFixed(2)} across in ${JSON.stringify(play)}`);
+  }
+});
+
+test('tacklers wrap up the carrier and go down with him', () => {
+  for (const [play, seed, motion] of recorded) {
+    const p = buildPlay(play, seed, motion);
+    if (p.tackled === null) continue;
+    const down = p.tacklers.filter(i => at(p, p.frames - 1, i, WRAP) > .9 && at(p, p.frames - 1, i, FALL) > .9);
+    assert.ok(down.length, `nobody made the tackle in ${JSON.stringify(play)}`);
+    for (let f = 1; f < p.frames; f++) for (let i = 0; i < 22; i++) assert.ok(Math.abs(at(p, f, i, FALL) - at(p, f - 1, i, FALL)) < .15, `player ${i} snapped to the ground`);
   }
 });
 
