@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Team } from './player.js';
 import { DT } from './plays.js';
+import { Sky } from './sky.js';
 
 const HALF = 26.667;                 // half the field's width in yards
 const { cos, sin, max, min, PI } = Math;
@@ -96,8 +97,8 @@ function stadium(scene) {
 }
 
 export const CAMERAS = {
-  behind: { label: 'Behind the offense', yaw: 0, pitch: .33, distance: 18, ahead: 4.5, follow: .8, fov: 46 },
-  sideline: { label: 'Sideline', yaw: -PI / 2, pitch: .3, distance: 47, ahead: 3, follow: .25, fov: 27 },
+  behind: { label: 'Behind the offense', yaw: 0, pitch: .23, distance: 18, ahead: 5, follow: .8, fov: 50 },
+  sideline: { label: 'Sideline', yaw: -PI / 2, pitch: .17, distance: 47, ahead: 3, follow: .25, fov: 32 },
   overhead: { label: 'Overhead', yaw: 0, pitch: 1.12, distance: 50, ahead: 5, follow: .2, fov: 40 },
 };
 
@@ -108,9 +109,11 @@ export class Stage {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     const scene = this.scene = new THREE.Scene();
-    scene.background = new THREE.Color('#a9cbdd'); scene.fog = new THREE.Fog('#b9d2dc', 90, 260);
-    scene.add(new THREE.HemisphereLight('#dfeeff', '#6d8a55', 1.55));
-    const sun = this.sun = new THREE.DirectionalLight('#fff0d2', 2.5);
+    scene.background = new THREE.Color('#0a0620'); scene.fog = new THREE.Fog('#2a1455', 70, 230);
+    this.sky = new Sky(scene, this.renderer);
+    // Violet light from the sky, white from the stadium's floodlights.
+    scene.add(new THREE.HemisphereLight('#cdbcff', '#4f6a58', 1.35));
+    const sun = this.sun = new THREE.DirectionalLight('#f6f4ff', 2.6);
     sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0006; sun.shadow.normalBias = .03;
     Object.assign(sun.shadow.camera, { left: -38, right: 38, top: 38, bottom: -38, near: 1, far: 120 });
     scene.add(sun, sun.target);
@@ -160,6 +163,7 @@ export class Stage {
     // Tip the camera up a little to keep a high ball in the picture.
     this.camera.lookAt(tx, .8 + max(0, this.team.ball.position.y - 2) * (play.kick ? .75 : .3), tz);
     this.sun.position.set(x - 24, 38, z + 30); this.sun.target.position.set(x + 4, 0, z);
+    this.sky.update(this.camera, this.renderer.domElement.height);
     this.renderer.render(this.scene, this.camera);
   }
 }

@@ -47,7 +47,7 @@ def main():
         browser.close()
         scale = f"scale={args.width}:-1:flags=lanczos"
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-framerate", str(args.fps), "-i", f"{folder}/%04d.jpg", "-vf",
-                        f"{scale},split[a][b];[a]palettegen=max_colors=80:stats_mode=full[p];[b][p]paletteuse=dither=none:diff_mode=rectangle",
+                        f"{scale},split[a][b];[a]palettegen=max_colors=128:stats_mode=full[p];[b][p]paletteuse=dither=none:diff_mode=rectangle",
                         args.out], check=True)
     print(f"{frame} frames, {Path(args.out).stat().st_size / 1e6:.1f} MB")
 
