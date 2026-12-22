@@ -60,8 +60,9 @@ function goals(scene) {
 }
 
 export const CAMERAS = {
-  behind: { label: 'Behind the offense', yaw: 0, pitch: .23, distance: 18, ahead: 5, follow: .8, fov: 50 },
+  behind: { label: 'Behind', yaw: 0, pitch: .23, distance: 18, ahead: 5, follow: .8, fov: 50 },
   sideline: { label: 'Sideline', yaw: -PI / 2, pitch: .17, distance: 47, ahead: 3, follow: .25, fov: 32 },
+  close: { label: 'Close-up', yaw: -2.15, pitch: .14, distance: 9.5, ahead: 0, follow: 1, fov: 36, aim: 1.9 },
   overhead: { label: 'Overhead', yaw: 0, pitch: 1.12, distance: 50, ahead: 5, follow: .2, fov: 40 },
 };
 
@@ -129,7 +130,7 @@ export class Stage {
     // Tip the camera up a little to keep a high ball in the picture.
     // After a score, look up at the video board.
     const lift = this.scored && v.name === 'behind' ? smooth((time - play.whistle + .3) / 1.1) : 0;
-    this.camera.lookAt(tx, .8 + max(4.6 * lift, 3 * near) + max(0, this.team.ball.position.y - 2) * (play.kick ? .75 : .3), tz);
+    this.camera.lookAt(tx, (v.aim ?? .8) + max(4.6 * lift, 3 * near) + max(0, this.team.ball.position.y - 2) * (play.kick ? .75 : .3), tz);
     this.sun.position.set(x - 24, 38, z + 30); this.sun.target.position.set(x + 4, 0, z);
     this.stadium.clear(this.camera.position);
     this.sky.update(this.camera, this.renderer.domElement.height);
