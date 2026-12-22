@@ -12,5 +12,6 @@ jobs:
         with:
           python-version: "3.11"
       - run: pip install -r requirements.txt
-      - run: python -m unittest test_drives test_replay && python benchmark.py
+      - run: pip install torch==2.7.0 --index-url https://download.pytorch.org/whl/cpu
+      - run: python -m unittest test_drives test_replay test_movement && python benchmark.py
       - run: node --test docs/plays.test.mjs
