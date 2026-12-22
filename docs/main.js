@@ -1,6 +1,7 @@
 import { buildPlay, CALLS, describe, RESULT, situation, SNAP } from './plays.js';
 import { loadModel } from './player.js';
 import { CAMERAS, Stage } from './scene.js';
+import { loadStadium } from './stadium.js';
 
 const $ = id => document.getElementById(id);
 const el = (tag, text, cls) => { const n = document.createElement(tag); if (text !== undefined) n.textContent = text; if (cls) n.className = cls; return n; };
@@ -51,6 +52,7 @@ function openDrive(row, policy) {
 function openPlay(i, time = 0) {
   state.index = i; state.time = time; state.marked = null;
   const p = current(), s = situation(p);
+  if (stage) stage.scored = i === drive().plays.length - 1 && /^(touchdown|field goal)$/.test(drive().result);
   $('down').textContent = s.down; $('spot').textContent = `Ball on ${s.where}`;
   [...$('chips').children].forEach((li, n) => {
     const b = li.firstChild;
@@ -92,9 +94,17 @@ function paint() {
     $('why').textContent = mark ? why(p) : '';
     $('call').textContent = mark === 1 ? CALLS[p.action] : mark ? describe(p, state.index === d.plays.length - 1, d.result) : '';
     $('call').classList.toggle('on', mark > 0);
+    board(p, play, mark, state.index === d.plays.length - 1, d.result);
   }
   $('chips').children[state.index].firstChild.firstChild.style.width = `${Math.min(100, state.time / play.duration * 100)}%`;
   stage.show(play, state.time);
+}
+
+// The video board shows the down, then the call, then how the play ended.
+function board(p, play, mark, last, result) {
+  const s = situation(p), score = mark === 2 && last && /^(touchdown|field goal)$/.test(result);
+  if (score) stage.stadium.show(result === 'touchdown' ? 'Touchdown' : 'Field goal', describe(p, last, result).split(',')[0], true);
+  else stage.stadium.show(s.down, mark === 0 ? `Ball on ${s.where}` : mark === 1 ? CALLS[p.action] : describe(p, last, result));
 }
 
 function setPlaying(on) {
@@ -166,8 +176,8 @@ async function start() {
     return tr;
   }));
   summary();
-  const model = await loadModel('./player.glb');
-  try { stage = new Stage($('view'), model); }
+  const [model, bowl] = await Promise.all([loadModel('./player.glb'), loadStadium('./stadium.glb')]);
+  try { stage = new Stage($('view'), model, bowl); }
   catch { fail('This browser could not start WebGL, which the 3D view needs. Try a current version of Chrome, Firefox or Safari.'); return; }
 
   choices('speed', [[.5, '0.5\u00d7'], [1, '1\u00d7'], [2, '2\u00d7']], 1, v => { state.speed = v; });
