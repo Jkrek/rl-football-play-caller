@@ -4,7 +4,14 @@ When is a field goal worth more than another attempt at a first down? This proje
 
 [![The trained agent calling a touchdown drive in the 3D replay](docs/replay.gif)](https://jkrek.github.io/rl-football-play-caller/)
 
-**[Open the interactive 3D replay](https://jkrek.github.io/rl-football-play-caller/)** to step through drives called by the new agent, the first agent and real NFL coaches with the same luck. The panel shows what each one is thinking before the snap. Calls, numbers and results come from the simulator. It has no players of its own, so passes are acted out by a [movement model](#a-model-of-how-players-move) trained on NFL tracking data, and blocking, runs and tackles are animated to match the result.
+**[Open the interactive 3D replay](https://jkrek.github.io/rl-football-play-caller/)**. The real network runs in your browser, so you can:
+
+- **See inside it.** All 256 hidden units light up on each down, above what the network thinks every call is worth and beside how often NFL coaches make each choice.
+- **Test it.** Set the down, distance and field position, then snap the ball or make the call yourself.
+- **See every fourth down at once.** On 4th and 1 the network goes for it from every yard line. Coaches usually punt from their own 38 and back.
+- **Compare drives** called by the new agent, the first agent and coaches with the same luck.
+
+Calls, numbers and results come from the simulator. It has no players of its own, so passes are acted out by a [movement model](#a-model-of-how-players-move) trained on NFL tracking data, and blocking, runs and tackles are animated to match the result.
 
 ## Results
 
@@ -47,6 +54,7 @@ pip install torch==2.7.0 --index-url https://download.pytorch.org/whl/cpu
 python -m unittest test_replay        # checks the saved models, no download
 python -m drive_sim.train             # refits everything, about 30 minutes on two CPU cores
 python export_replay.py               # records the drives in docs/drives.json
+python export_network.py              # packs the networks for the browser in docs/network.json
 ```
 
 ```mermaid
@@ -133,7 +141,7 @@ These are **simulator checks** on seeds 0–499 with [toy yardage distributions]
 python -m http.server --directory docs
 ```
 
-Open http://localhost:8000. To record different drives, change `SEEDS` in [export_replay.py](export_replay.py). [tools/record_gif.py](tools/record_gif.py) makes the GIF above.
+Open http://localhost:8000. To record different drives, change `SEEDS` in [export_replay.py](export_replay.py). [tools/record_gif.py](tools/record_gif.py) makes the GIF above. [docs/network.test.mjs](docs/network.test.mjs) checks that the browser's network gives the same answers as the Python one.
 
 The player is modeled, rigged and animated in Blender by [tools/player/build.py](tools/player/build.py), which exports [docs/player.glb](docs/player.glb). [tools/stadium/build.py](tools/stadium/build.py) does the same for the stadium. The motion data was obtained from [mocap.cs.cmu.edu](http://mocap.cs.cmu.edu). The database was created with funding from NSF EIA-0196217.
 
