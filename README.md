@@ -90,7 +90,7 @@ python -m movement.train      # needs your own copy of the tracking data
 python -m movement.generate   # writes docs/motion.json
 ```
 
-The tracking data is not in this repository. The NFL's rules allow non-commercial use and forbid passing the data on, so download it from Kaggle into `data/tracking/`. Treat the trained movement weights as non-commercial too.
+The tracking data is not in this repository. The NFL's rules allow non-commercial use and forbid passing the data on, so download it from Kaggle into `data/tracking/`. The code in `movement/` and the trained weights in `models/movement.pt` are released under the [Apache 2.0 license](movement/LICENSE). That license does not cover the tracking data, which stays under the competition's rules.
 
 ## The first version
 
