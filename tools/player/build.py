@@ -14,6 +14,7 @@ from urllib.request import urlretrieve
 import bpy
 import numpy as np
 from mathutils import Matrix, Quaternion, Vector
+from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, str(Path(__file__).parent))
 from bvh import Motion  # noqa: E402
@@ -24,7 +25,8 @@ SOURCE = "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/master/data
 FPS = 30
 
 # Palette slots. The page recolors each one per team.
-JERSEY, PANTS, HELMET, TRIM, SKIN, GLOVE, SHOE, SOCK, MASK, VISOR = range(10)
+JERSEY, PANTS, HELMET, TRIM, SKIN, GLOVE, SHOE, SOCK, MASK, VISOR, WHITE, DARK, STRIPE = range(13)
+SLOTS = 13
 
 # name: (parent, joint position in metres, y up, z forward, +x is the player's left)
 RIG = {"hips": (None, (0, .98, 0)), "spine": ("hips", (0, 1.09, 0)), "chest": ("spine", (0, 1.27, -.005)),
@@ -101,12 +103,12 @@ class Shape:
                 i = base + r * columns + c
                 self.faces.append((i, i + 1, i + columns + 1, i + columns)); self.slots.append(slot)
 
-    def build(self, name, subdivide=0, uvs=None):
+    def build(self, name, subdivide=0, uvs=None, solid=True):
         mesh = bpy.data.meshes.new(name)
         mesh.from_pydata([to_blender(p) for p in self.points], [], self.faces)
         obj = bpy.data.objects.new(name, mesh)
         bpy.context.scene.collection.objects.link(obj)
-        for i in range(10):
+        for i in range(SLOTS):
             mesh.materials.append(bpy.data.materials.get(f"slot{i}") or bpy.data.materials.new(f"slot{i}"))
         mesh.polygons.foreach_set("material_index", self.slots)
         mesh.polygons.foreach_set("use_smooth", [True] * len(mesh.polygons))
@@ -121,8 +123,9 @@ class Shape:
             for loop in mesh.loops:
                 layer.data[loop.index].uv = uvs[loop.vertex_index]
         activate(obj)
-        bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
-        bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode="OBJECT")
+        if solid:
+            bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
+            bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode="OBJECT")
         if subdivide:
             obj.modifiers.new("smooth", "SUBSURF").levels = subdivide
             bpy.ops.object.modifier_apply(modifier="smooth")
@@ -139,96 +142,226 @@ def mix(a, b, t):
     return {a: 1 - t, b: t}
 
 
-# Torso outline by height: half width, half depth, depth offset.
-TORSO = [(.845, .09, .085, 0), (.9, .165, .13, -.004), (.98, .18, .14, -.008), (1.06, .162, .122, 0), (1.09, .158, .12, 0), (1.18, .168, .124, 0),
-         (1.28, .19, .136, 0), (1.38, .208, .146, -.004), (1.46, .2, .138, -.008), (1.52, .13, .11, -.012), (1.57, .075, .078, -.01), (1.66, .066, .072, 0)]
+# Torso outline by height: half width, half depth, depth offset. The chest is broad because the
+# jersey hangs from the shoulder pads.
+TORSO = [(.845, .09, .085, 0), (.9, .165, .135, -.008), (.98, .178, .146, -.014), (1.05, .163, .126, -.004), (1.085, .16, .122, 0), (1.1, .167, .13, 0), (1.18, .172, .134, .002),
+         (1.27, .194, .15, .004), (1.35, .222, .168, .002), (1.42, .238, .172, -.004), (1.48, .222, .156, -.01), (1.525, .15, .122, -.014), (1.555, .092, .092, -.012),
+         (1.572, .078, .08, -.01), (1.66, .068, .074, 0)]
 
 
 def body():
     shape = Shape()
-    bones = [{"hips": 1}, {"hips": 1}, {"hips": 1}, mix("hips", "spine", .5), {"spine": 1}, mix("spine", "chest", .4), {"chest": 1}, {"chest": 1},
-             {"chest": 1}, mix("chest", "neck", .4), {"neck": 1}, {"head": 1}]
-    slots = [PANTS, PANTS, PANTS, TRIM, JERSEY, JERSEY, JERSEY, JERSEY, JERSEY, SKIN, SKIN, SKIN]
-    shape.loft([((0, y, z), a, b, slot, w) for (y, a, b, z), slot, w in zip(TORSO, slots, bones)], "y", 16)
+    bones = [{"hips": 1}, {"hips": 1}, {"hips": 1}, mix("hips", "spine", .4), mix("hips", "spine", .6), mix("hips", "spine", .7), {"spine": 1}, mix("spine", "chest", .4), {"chest": 1},
+             {"chest": 1}, {"chest": 1}, {"chest": 1}, mix("chest", "neck", .3), {"neck": 1}, {"head": 1}]
+    slots = [PANTS, PANTS, PANTS, DARK, JERSEY, JERSEY, JERSEY, JERSEY, JERSEY, JERSEY, JERSEY, STRIPE, SKIN, SKIN, SKIN]
+    shape.loft([((0, y, z), a, b, slot, w) for (y, a, b, z), slot, w in zip(TORSO, slots, bones)], "y", 16, 2.5)
 
-    # Shoulder pads: one arch over both shoulders. The tips follow the arms a little.
+    # Shoulder pads under the jersey: an arch that meets the chest flush and caps each arm.
     pads = []
-    for x, y, depth, height in [(-.315, 1.45, .055, .045), (-.29, 1.462, .1, .078), (-.22, 1.485, .137, .095), (-.12, 1.5, .155, .082), (0, 1.5, .15, .06),
-                                (.12, 1.5, .155, .082), (.22, 1.485, .137, .095), (.29, 1.462, .1, .078), (.315, 1.45, .055, .045)]:
+    for x, y, depth, height in [(-.345, 1.428, .06, .05), (-.325, 1.438, .1, .078), (-.27, 1.455, .133, .1), (-.19, 1.482, .15, .096), (-.1, 1.5, .138, .068), (0, 1.502, .122, .046),
+                                (.1, 1.5, .138, .068), (.19, 1.482, .15, .096), (.27, 1.455, .133, .1), (.325, 1.438, .1, .078), (.345, 1.428, .06, .05)]:
         side = "L" if x > 0 else "R"
-        pads.append(((x, y, -.006), depth, height, JERSEY, mix("chest", f"upperarm.{side}", .45 if abs(x) > .25 else .15 if abs(x) > .2 else 0)))
-    shape.loft(pads, "x", 12, 2.6)
+        pads.append(((x, y, -.006), depth, height, JERSEY, mix("chest", f"upperarm.{side}", .5 if abs(x) > .3 else .35 if abs(x) > .25 else .1 if abs(x) > .15 else 0)))
+    shape.loft(pads, "x", 14, 2.5)
 
     for side, s in (("L", 1), ("R", -1)):
-        arm, fore, hand = f"upperarm.{side}", f"forearm.{side}", f"hand.{side}"
-        rows = [(.17, .075, .075, JERSEY, mix("chest", arm, .6)), (.24, .083, .08, JERSEY, {arm: 1}), (.31, .076, .074, JERSEY, {arm: 1}), (.355, .069, .068, TRIM, {arm: 1}),
-                (.375, .06, .06, SKIN, {arm: 1}), (.43, .05, .05, SKIN, {arm: 1}), (.475, .046, .046, SKIN, mix(arm, fore, .5)), (.53, .053, .05, SKIN, {fore: 1}),
-                (.62, .046, .043, SKIN, {fore: 1}), (.69, .036, .033, GLOVE, {fore: 1}), (.735, .036, .029, GLOVE, mix(fore, hand, .5)), (.775, .05, .026, GLOVE, {hand: 1}),
-                (.83, .05, .024, GLOVE, {hand: 1}), (.89, .042, .019, GLOVE, {hand: 1}), (.925, .028, .012, GLOVE, {hand: 1})]
-        shape.loft([((x * s, 1.455, -.005), a, b, slot, w) for x, a, b, slot, w in rows], "x", 10, 2.2)
-        shape.loft([((x * s, 1.45, z), .017, .017, GLOVE, {hand: 1}) for x, z in ((.765, .035), (.8, .065), (.84, .078))], "x", 6, 2)
+        arm, fore = f"upperarm.{side}", f"forearm.{side}"
+        rows = [(.17, .078, .078, JERSEY, mix("chest", arm, .6)), (.25, .088, .085, JERSEY, {arm: 1}), (.315, .083, .081, STRIPE, {arm: 1}), (.332, .081, .08, JERSEY, {arm: 1}), (.35, .079, .078, STRIPE, {arm: 1}),
+                (.367, .077, .076, JERSEY, {arm: 1}), (.383, .073, .072, DARK, {arm: 1}), (.386, .058, .058, SKIN, {arm: 1}), (.43, .056, .057, SKIN, {arm: 1}), (.475, .047, .048, SKIN, mix(arm, fore, .5)),
+                (.53, .054, .052, SKIN, {fore: 1}), (.61, .047, .044, SKIN, {fore: 1}), (.67, .037, .033, WHITE, {fore: 1}), (.7, .036, .032, GLOVE, {fore: 1}), (.74, .035, .027, GLOVE, mix(fore, f"hand.{side}", .5))]
+        shape.loft([((x * s, 1.455, -.005), a, b, slot, w) for x, a, b, slot, w in rows], "x", 12, 2.2)
 
         thigh, shin, foot = f"thigh.{side}", f"shin.{side}", f"foot.{side}"
-        outside = (lambda t: TRIM if np.cos(t) > .93 else PANTS) if s > 0 else (lambda t: TRIM if np.cos(t) < -.93 else PANTS)
-        rows = [(.97, .085, .1, outside, mix("hips", thigh, .5), 0), (.88, .1, .115, outside, mix("hips", thigh, .75), 0), (.78, .1, .113, outside, {thigh: 1}, .006),
-                (.66, .086, .096, outside, {thigh: 1}, .01), (.56, .071, .078, outside, {thigh: 1}, .008), (.5, .066, .074, outside, mix(thigh, shin, .5), .01),
-                (.445, .062, .069, SOCK, {shin: 1}, .002), (.36, .06, .07, SOCK, {shin: 1}, -.012), (.25, .05, .055, SOCK, {shin: 1}, -.012), (.14, .04, .044, SOCK, {shin: 1}, -.012),
-                (.09, .042, .048, SHOE, mix(shin, foot, .6), -.01), (.05, .042, .05, SHOE, {foot: 1}, -.008)]
-        shape.loft([((.1 * s, y, z), a, b, slot, w) for y, a, b, slot, w, z in rows], "y", 12, 2.3)
-        shape.loft([((.1 * s, y, z), a, b, SHOE, {foot: 1}) for z, y, a, b in ((-.075, .045, .03, .032), (-.05, .046, .041, .044), (.02, .046, .045, .045),
-                                                                                 (.09, .036, .05, .034), (.15, .028, .046, .026), (.19, .024, .028, .017))], "z", 10, 2.8)
+        def outside(t, s=s):
+            c = np.cos(t) * s
+            return STRIPE if c > .97 else TRIM if c > .82 else PANTS
+        rows = [(.97, .085, .105, outside, mix("hips", thigh, .5), -.004), (.88, .106, .122, outside, mix("hips", thigh, .75), -.002), (.78, .107, .122, outside, {thigh: 1}, .008),
+                (.66, .091, .104, outside, {thigh: 1}, .014), (.57, .073, .082, outside, {thigh: 1}, .012), (.505, .071, .083, outside, mix(thigh, shin, .5), .016), (.455, .066, .076, PANTS, {shin: 1}, .01),
+                (.435, .066, .074, SOCK, {shin: 1}, .004), (.36, .064, .076, SOCK, {shin: 1}, -.014), (.285, .058, .066, WHITE, {shin: 1}, -.016), (.2, .045, .05, WHITE, {shin: 1}, -.014), (.125, .038, .042, WHITE, {shin: 1}, -.014),
+                (.1, .044, .052, SHOE, mix(shin, foot, .6), -.012), (.05, .042, .052, SHOE, {foot: 1}, -.008)]
+        shape.loft([((.1 * s, y, z), a, b, slot, w) for y, a, b, slot, w, z in rows], "y", 16, 2.2)
+        shoe = lambda t: WHITE if np.sin(t) < -.5 else SHOE
+        shape.loft([((.1 * s, y, z), a, b, shoe, {foot: 1}) for z, y, a, b in ((-.082, .046, .028, .032), (-.058, .046, .042, .046), (.01, .048, .043, .047),
+                                                                              (.08, .038, .05, .037), (.15, .03, .049, .03), (.2, .025, .032, .02))], "z", 12, 2.8)
     return shape.build("body", subdivide=1)
 
 
+def hands():
+    """Gloves with four fingers and a thumb, slightly curled. The palm faces down in the T-pose."""
+    shape = Shape()
+    for side, s in (("L", 1), ("R", -1)):
+        weight = {f"hand.{side}": 1}
+        place = lambda x, y, z: (x * s, 1.455 + y, -.005 + z)
+        shape.loft([(place(x, y, 0), a, b, GLOVE, weight) for x, y, a, b in ((.735, 0, .034, .024), (.765, 0, .044, .023), (.81, -.002, .049, .021), (.835, -.004, .046, .017))], "x", 10, 2.4)
+        for z, length in ((-.034, .06), (-.012, .076), (.011, .08), (.034, .07)):
+            tip = .83 + length
+            shape.loft([(place(x, y, z * f), a, a, GLOVE, weight) for x, y, a, f in ((.82, -.003, .0125, 1), (.83 + length * .5, -.012, .0122, 1.08), (tip - .008, -.03, .0105, 1.12), (tip, -.036, .006, 1.12))], "x", 6, 2)
+        shape.tube([place(*p) for p in ((.762, -.006, .034), (.79, -.016, .062), (.822, -.026, .076), (.84, -.032, .078))], .0125, GLOVE, weight, 6)
+    return shape.build("hands")
+
+
+# -- helmet ---------------------------------------------------------------------
+HEAD, CENTRE = {"head": 1}, np.array((0, 1.742, .004))
+
+
+def on_shell(yaw, pitch, out=0.0):
+    """A point on the helmet: rounder at the back, flatter at the sides, squarer at the jaw."""
+    c, s = np.cos(pitch), np.sin(pitch)
+    if pitch < 0:
+        c = c ** .55                                     # walls stay upright below the ear
+    x, z = np.sin(yaw), np.cos(yaw)
+    long = .158 if z > 0 else .166
+    p = np.array((.129 * np.sign(x) * abs(x) ** .92 * c, (.143 if s > 0 else .15) * s, long * z * c))
+    if z < 0:
+        p[2] += .035 * max(0, -s) ** 1.5 * -z            # tuck in at the nape
+    return CENTRE + p * (1 + out / .15)
+
+
+def prism(outline, half):
+    """A solid cut from a side-view outline of (z, y) points, as wide as 2 * half."""
+    mesh = bpy.data.meshes.new("cut")
+    n = len(outline)
+    points = [to_blender((x, y, z)) for x in (-half, half) for z, y in outline]
+    faces = [tuple(range(n)), tuple(reversed(range(n, 2 * n)))] + [(k, n + k, n + (k + 1) % n, (k + 1) % n) for k in range(n)]
+    mesh.from_pydata(points, [], faces)
+    obj = bpy.data.objects.new("cut", mesh)
+    bpy.context.scene.collection.objects.link(obj)
+    activate(obj)
+    bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode="OBJECT")
+    return obj
+
+
+def rounded(points, radius, steps=4):
+    """Round the corners of a closed outline."""
+    out, n = [], len(points)
+    for i in range(n):
+        p, a, b = (np.array(points[k % n], float) for k in (i, i - 1, i + 1))
+        r = min(radius, np.linalg.norm(a - p) * .45, np.linalg.norm(b - p) * .45)
+        start, stop = p + (a - p) / np.linalg.norm(a - p) * r, p + (b - p) / np.linalg.norm(b - p) * r
+        out += [tuple((1 - t) ** 2 * start + 2 * t * (1 - t) * p + t * t * stop) for t in np.linspace(0, 1, steps)]
+    return out
+
+
 def helmet():
-    shape, head, centre = Shape(), {"head": 1}, np.array((0, 1.745, .012))
-    size = np.array((.138, .15, .168))
-    # Shell with a face opening, a raised stripe, then a dark visor and a cage.
-    def on_shell(yaw, pitch, scale=1.0):
-        return centre + size * scale * np.array((np.sin(yaw) * np.cos(pitch), np.sin(pitch), np.cos(yaw) * np.cos(pitch)))
-    yaws, pitches = np.linspace(-np.pi, np.pi, 41), np.linspace(-1.0, np.pi / 2, 21)
-    shell = Shape()
-    shell.grid([[on_shell(y, p) for y in yaws] for p in pitches], HELMET, head)
-    keep = []
-    for f, face in enumerate(shell.faces):
-        c = (np.mean([shell.points[i] for i in face], 0) - centre) / size
-        yaw, pitch = np.arctan2(c[0], c[2]), np.arcsin(np.clip(c[1] / np.linalg.norm(c), -1, 1))
-        if not (abs(yaw) < 1.02 and pitch < .3):
-            keep.append(f)
-    shell.faces, shell.slots = [shell.faces[f] for f in keep], [HELMET] * len(keep)
-    outer = shell.build("shell")
-    outer.modifiers.new("thick", "SOLIDIFY").thickness = .012
-    activate(outer); bpy.ops.object.modifier_apply(modifier="thick")
+    y0, z0 = CENTRE[1], CENTRE[2]
+    yaws, pitches = np.linspace(-np.pi, np.pi, 37)[:-1], np.linspace(-1.12, 1.5, 17)
+    outer, n = Shape(), len(yaws)
+    outer.points = [on_shell(y, p) for p in pitches for y in yaws] + [on_shell(0, np.pi / 2)]
+    outer.weights = [HEAD] * len(outer.points)
+    outer.faces = [(r * n + k, r * n + (k + 1) % n, (r + 1) * n + (k + 1) % n, (r + 1) * n + k) for r in range(len(pitches) - 1) for k in range(n)]
+    outer.faces += [((len(pitches) - 1) * n + k, (len(pitches) - 1) * n + (k + 1) % n, len(outer.points) - 1) for k in range(n)]
+    outer.slots = [HELMET] * len(outer.faces)
+    shell = outer.build("shell")
+    thick = shell.modifiers.new("thick", "SOLIDIFY")
+    thick.thickness, thick.offset, thick.material_offset, thick.material_offset_rim = .013, -1, DARK - HELMET, 0
+    activate(shell); bpy.ops.object.modifier_apply(modifier="thick")
+    # The face opening: a level brow, a cut back past the cheek and a jaw flap that comes forward.
+    face = rounded([(.4, y0 + .052), (.4, y0 - .3), (.07, y0 - .3), (.075, y0 - .1), (.098, y0 - .062), (.074, y0 - .03), (.07, y0 + .03), (.1, y0 + .052)], .022)
+    nape = rounded([(-.4, y0 - .098), (.02, y0 - .104), (.055, y0 - .122), (.12, y0 - .122), (.12, y0 - .4), (-.4, y0 - .4)], .02)
+    for outline in (face, nape):
+        cutter = prism(outline, .3)
+        cut = shell.modifiers.new("cut", "BOOLEAN")
+        cut.operation, cut.object, cut.solver, cut.material_mode = "DIFFERENCE", cutter, "EXACT", "INDEX"
+        activate(shell); bpy.ops.object.modifier_apply(modifier="cut")
+        bpy.data.objects.remove(cutter)
+    group = shell.vertex_groups["head"]
+    group.add([v.index for v in shell.data.vertices], 1, "REPLACE")
+    activate(shell); bpy.ops.object.shade_smooth_by_angle(angle=np.radians(38))
 
-    shape.grid([[on_shell(np.pi if p > np.pi / 2 else 0, np.pi - p if p > np.pi / 2 else p, 1.015) + np.array((x, 0, 0)) for x in (-.02, 0, .02)]
-                for p in np.linspace(.36, np.pi - .1, 18)], TRIM, head)
-    shape.grid([[on_shell(y, p, .93) for y in np.linspace(-1.1, 1.1, 13)] for p in np.linspace(-.16, .36, 6)], VISOR, head)
-    shape.loft([((0, y, z), a, b, SKIN, head) for y, a, b, z in ((1.6, .05, .05, .03), (1.635, .078, .078, .045), (1.68, .094, .1, .035), (1.74, .1, .11, .02), (1.8, .1, .11, .01))], "y", 12)
-    for pitch, reach, width in ((-.2, 1.2, 1.12), (-.46, 1.25, 1.1), (-.74, 1.22, 1.02)):
-        shape.tube([on_shell(y, pitch, 1 + (reach - 1) * np.cos(y / width * np.pi / 2) ** .6 if abs(y) < width else 1.0) for y in np.linspace(-width, width, 13)], .0075, MASK, head)
-    for yaw in (-.3, .3):
-        shape.tube([on_shell(yaw, p, r) for p, r in ((-.2, 1.18), (-.46, 1.23), (-.74, 1.2))], .0075, MASK, head)
-    rest = shape.build("face")
-    return [outer, rest]
+    parts = Shape()
+    # Stripes from the brow to the nape.
+    arc = np.linspace(.42, np.pi + .42, 20)
+    ridge = lambda a, x, out: on_shell(0 if a < np.pi / 2 else np.pi, a if a < np.pi / 2 else np.pi - a, out) + np.array((x, -abs(x) ** 2 * 3.2, 0))
+    for low, high, slot in ((-.017, .017, TRIM), (-.03, -.0225, STRIPE), (.0225, .03, STRIPE)):
+        parts.grid([[ridge(a, x, .0025) for x in np.linspace(low, high, 3)] for a in arc], slot, HEAD)
+    # Ear holes and the bumper above the brow.
+    for s in (1, -1):
+        for yaw, pitch, r in ((1.62, -.16, .017), (1.88, .5, .008), (1.6, .56, .008)):
+            hub, rim = on_shell(yaw * s, pitch, .002), []
+            for k in range(10):
+                t = 2 * np.pi * k / 10
+                rim.append(on_shell(yaw * s + r / .15 * np.cos(t), pitch + r / .15 * np.sin(t), .0015))
+            base = len(parts.points)
+            parts.points += [hub, *rim]; parts.weights += [HEAD] * 11
+            parts.faces += [(base, base + 1 + k, base + 1 + (k + 1) % 10) for k in range(10)]; parts.slots += [DARK] * 10
+    # The head inside: jaw, nose, brow and eyes.
+    parts.loft([((0, y0 + y, z), a, b, SKIN, HEAD) for y, a, b, z in ((-.142, .03, .03, .052), (-.128, .056, .058, .05), (-.095, .075, .08, .044), (-.05, .086, .094, .034), (0, .092, .1, .026), (.03, .093, .102, .024), (.08, .09, .1, .012))], "y", 14, 2.2)
+    parts.loft([((0, y0 + y, z), a, b, SKIN, HEAD) for y, a, b, z in ((-.058, .012, .01, .128), (-.046, .019, .02, .13), (-.03, .013, .016, .13), (0, .009, .01, .124))], "y", 8, 2)
+    for s in (1, -1):
+        parts.loft([((.033 * s, y0 - .012 + y, .117), a, .011, WHITE, HEAD) for y, a in ((-.008, .008), (0, .016), (.008, .008))], "y", 8, 2)
+        parts.loft([((.031 * s, y0 - .012 + y, .1255), a, .0055, DARK, HEAD) for y, a in ((-.007, .004), (0, .0075), (.007, .004))], "y", 6, 2)
+        parts.loft([((.034 * s, y0 + .01 + y, .118), .021, .012, DARK, HEAD) for y in (-.0035, .0035)], "y", 8, 2)
+    parts.loft([((0, y0 - .083 + y, .116), .024, .01, DARK, HEAD) for y in (-.003, .003)], "y", 8, 2)
+    # Chin strap: a cup and two straps to each side of the shell.
+    parts.loft([((0, y0 + y, z), a, b, WHITE, HEAD) for y, a, b, z in ((-.146, .024, .026, .074), (-.138, .042, .04, .076), (-.118, .046, .044, .084), (-.103, .036, .03, .092))], "y", 10, 2.3)
+    for s in (1, -1):
+        for start, stop in (((.042, -.112, .092), (.121, -.075, .055)), ((.04, -.134, .08), (.117, -.108, .03))):
+            a, b = np.array(start), np.array(stop)
+            path = [a + (b - a) * t + np.array((.012 * np.sin(np.pi * t), 0, .01 * np.sin(np.pi * t))) for t in np.linspace(0, 1, 5)]
+            parts.grid([[(q[0] * s, y0 + q[1] + h, q[2]) for h in (-.0065, .0065)] for q in path], WHITE, HEAD)
+
+    # The cage. Each bar runs from one jaw flap, around the front, to the other.
+    def bar(y, front, side, back, drop=0.0, turn=2.6):
+        ts = np.linspace(-1, 1, 17)
+        return [(side * np.sign(np.sin(t * np.pi / 2)) * abs(np.sin(t * np.pi / 2)) ** (2 / turn * 1.1), y0 + y - drop * (1 - abs(t) ** 2), back + (front - back) * np.cos(t * np.pi / 2) ** (2 / turn)) for t in ts]
+    bars = [bar(-.026, .196, .131, .068, .004), bar(-.07, .203, .13, .082, .006), bar(-.116, .19, .122, .07, .014)]
+    for path in bars:
+        parts.tube(path, .0062, MASK, HEAD, 6)
+    at = lambda path, x: np.array([np.interp(x, [q[0] for q in path], [q[k] for q in path]) for k in range(3)])
+    for x in (-.088, -.03, .03, .088):
+        parts.tube([at(bars[0], x), (at(bars[0], x) + at(bars[1], x)) / 2 + np.array((0, 0, .002)), at(bars[1], x), at(bars[2], x * .92)], .0055, MASK, HEAD, 6)
+    for s in (1, -1):                                    # clips that hold the cage to the shell
+        for y, z in ((-.026, .062), (-.09, .07)):
+            parts.loft([((.129 * s, y0 + y, z + d), .006, .011, DARK, HEAD) for d in (-.012, .012)], "z", 6, 3)
+    rest = parts.build("face")
+
+    tint = Shape()
+    tint.grid([[on_shell(y, p, -.006) for y in np.linspace(-1.0, 1.0, 15)] for p in np.linspace(-.2, .4, 6)], VISOR, HEAD)
+    return [shell, rest, tint.build("tint")]
 
 
-def numbers():
-    """A patch on the chest and back that the page fills with a jersey number."""
-    heights = [t[0] for t in TORSO]
-    outline = lambda y: [np.interp(y, heights, [t[i] for t in TORSO]) for i in (1, 2, 3)]
+def decals(body, shell):
+    """Patches for the page to print on: numbers on the chest, back and shoulders, and a helmet logo.
+
+    The left half of the texture is the number and the right half is the logo.
+    """
+    surfaces = {}
+    for obj in (body, shell):
+        mesh = obj.data
+        surfaces[obj] = (BVHTree.FromPolygons([v.co for v in mesh.vertices], [p.vertices for p in mesh.polygons]), mesh, [g.name for g in obj.vertex_groups])
     shape, uvs = Shape(), []
-    for sign, (low, high) in ((1, (1.17, 1.4)), (-1, (1.16, 1.42))):
-        rows = []
-        for v in np.linspace(0, 1, 7):
-            a, b, z = outline(low + (high - low) * v)
-            row = []
-            for u in np.linspace(-1, 1, 9):
-                x = u * .135
-                row.append((x * sign, low + (high - low) * v, z + sign * (b * (1 - min(abs(x) / a, .999) ** 2.4) ** (1 / 2.4) + .012)))
-                uvs.append((.5 + u / 2, v))
-            rows.append(row)
-        shape.grid(rows, TRIM, {"chest": 1})
-    return shape.build("number", uvs=uvs)
+
+    def project(obj, start, direction, lift):
+        tree, mesh, names = surfaces[obj]
+        hit, normal, index, _ = tree.ray_cast(to_blender(start), to_blender(direction))
+        assert hit is not None, f"nothing under {start}"
+        near = min(mesh.polygons[index].vertices, key=lambda v: (mesh.vertices[v].co - hit).length)
+        weight = {names[g.group]: g.weight for g in mesh.vertices[near].groups if g.weight}
+        p = hit - to_blender(direction).normalized() * lift
+        return np.array((p.x, p.z, -p.y)), weight
+
+    def patch(obj, origin, right, up, width, height, direction, half, lift=.005, rows=8, columns=9):
+        origin, right, up, direction = (np.array(v, float) for v in (origin, right, up, direction))
+        base = len(shape.points)
+        for v in np.linspace(0, 1, rows):
+            for u in np.linspace(0, 1, columns):
+                p, w = project(obj, origin + right * (u - .5) * width + up * (v - .5) * height - direction, direction, lift)
+                shape.points.append(p); shape.weights.append(w); uvs.append((half + u / 2, v))
+        for r in range(rows - 1):
+            for c in range(columns - 1):
+                i = base + r * columns + c
+                shape.faces.append((i, i + 1, i + columns + 1, i + columns)); shape.slots.append(TRIM)
+    patch(body, (0, 1.29, 0), (1, 0, 0), (0, 1, 0), .3, .25, (0, 0, -1), 0)
+    patch(body, (0, 1.29, 0), (-1, 0, 0), (0, 1, 0), .32, .29, (0, 0, 1), 0)
+    for s in (1, -1):
+        slope = np.array((s, 1.1, 0)) / np.hypot(1, 1.1)
+        base = len(shape.points)
+        patch(body, (.232 * s, 1.546, -.006), (0, 0, -s), np.array((-1.1 * s, 1, 0)) / np.hypot(1, 1.1), .12, .098, -slope, 0, .006, 7, 8)
+        for k in range(base, len(shape.points)):         # move with the pad, not the sleeve under it
+            shape.weights[k] = mix("chest", f"upperarm.{'L' if s > 0 else 'R'}", np.interp(abs(shape.points[k][0]), (.1, .19, .27, .345), (0, .1, .35, .5)))
+        patch(shell, (0, CENTRE[1] + .028, -.035), (0, 0, -s), (0, 1, 0), .13, .13, (-s, 0, 0), .5, .002, 8, 8)
+    return shape.build("number", uvs=uvs, solid=False)
 
 
 def ball():
@@ -328,8 +461,15 @@ def one_cycle(motion, start, stop, name, longest=1.4):
     return q, h, distance
 
 
-def one_shot(motion, start, stop, face="hips"):
-    world, height, _ = turns(motion, start, stop, face)
+def one_shot(motion, start, stop, straight=False):
+    world, height, _ = turns(motion, start, stop)
+    if straight:                                         # keep a curling dive pointed ahead
+        lean = world[:, list(RIG).index("spine")][:, :, 1]
+        way, far = np.arctan2(lean[:, 0], lean[:, 2]), np.hypot(lean[:, 0], lean[:, 2]) > .5
+        way[~far] = way[np.argmax(far)]
+        way = np.unwrap(way)
+        way = np.convolve(np.pad(way, 3, "edge"), np.ones(7) / 7, "valid")
+        world = np.stack([np.array(Matrix.Rotation(-w, 3, "Y")) @ frame for w, frame in zip(way, world)])
     return quats(world), height
 
 
@@ -368,12 +508,13 @@ def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.scene.render.fps = FPS
     rig = armature()
-    parts = [body(), *helmet()]
+    parts = [body(), hands(), *helmet()]
+    patch, football = decals(parts[0], parts[2]), ball()
     activate(parts[0])
     for part in parts:
         part.select_set(True)
     bpy.ops.object.join()
-    player, patch, football = parts[0], numbers(), ball()
+    player = parts[0]
     player.data.validate()
     for obj in (player, patch):
         obj.parent = rig
@@ -385,9 +526,9 @@ def main():
     for name, clip, start, stop in (("sprint", "16_46", 0, 9), ("jog", "09_03", 0, 9), ("backpedal", "76_11", .9, 3.1), ("drive", "81_05", 3.0, 9.6)):
         q, height, strides[name] = one_cycle(fetch(clip), start, stop, name, 3.2 if name == "drive" else 1.4)
         action(rig, name, q, height, True)
-    for name, clip, start, stop, face in (("throw", "79_91", 1.0, 3.1, "hips"), ("catch", "34_01", 4.55, 5.25, "hips"), ("reach", "13_10", .3, 1.6, "hips"),
-                                          ("idle", "34_01", 6.6, 7.4, "hips"), ("fall_forward", "90_16", 3.45, 4.35, "hips"), ("fall_back", "90_18", .55, 1.6, "hips")):
-        action(rig, name, *one_shot(fetch(clip), start, stop, face), False)
+    for name, clip, start, stop, straight in (("throw", "79_91", 1.0, 3.1, False), ("catch", "34_01", 4.55, 5.25, False), ("reach", "13_10", .3, 1.6, False),
+                                          ("idle", "34_01", 6.6, 7.4, False), ("fall_forward", "90_16", 2.95, 4.1, True), ("fall_back", "90_18", .55, 1.6, False)):
+        action(rig, name, *one_shot(fetch(clip), start, stop, straight), False)
     rig["strides"] = [float(strides[k]) for k in ("sprint", "jog", "backpedal", "drive")]
 
     out = ROOT / "docs" / "player.glb"

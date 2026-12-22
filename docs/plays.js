@@ -11,9 +11,9 @@
 export const DT = 1 / 30;
 export const SNAP = 2.4;            // seconds of huddle break before the snap
 export const AFTER = 1.6;           // seconds shown after the whistle
-export const STRIDE = 12;           // values stored per player per frame
+export const STRIDE = 13;           // values stored per player per frame
 export const X = 0, Z = 1, HEADING = 2, PHASE = 3, SPEED = 4,
-  CROUCH = 5, BLOCK = 6, FALL = 7, ARMS_UP = 8, THROW = 9, CATCH = 10, BACKWARD = 11;
+  CROUCH = 5, BLOCK = 6, FALL = 7, ARMS_UP = 8, THROW = 9, CATCH = 10, BACKWARD = 11, WRAP = 12;
 export const CALLS = ['Run', 'Short pass', 'Deep pass', 'Field goal', 'Punt'];
 export const NUMBERS = [72, 65, 58, 66, 77, 7, 28, 84, 11, 81, 15, 94, 97, 91, 55, 52, 45, 59, 24, 21, 33, 36];
 
@@ -21,6 +21,7 @@ const RUN = 0, DEEP = 2, FIELD_GOAL = 3, PUNT = 4;
 const QB = 5, RB = 6, TE = 7, WX = 8, WZ = 9, SLOT = 10;
 const GRAVITY = 10.7;               // yards per second squared
 const EDGE = 25.5;
+const DOWN = .5;                    // seconds from first contact to the ground
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -175,25 +176,36 @@ function script(play, L, start, rnd, motion) {
   s.picked = picked;
   s.thrown = thrown; s.caught = caught; s.spot = spot; s.incomplete = incomplete;
   if (motion) s.arrive = { [target]: picked ? null : spot };
+  // Meet the ball in front of the chest: ahead of a player on the run, toward the passer otherwise.
+  const facing = (a, b, seconds) => {
+    const run = dist(a, b) / seconds > 2.4, x = run ? b.x - a.x : release.x - b.x, z = run ? b.z - a.z : release.z - b.z, d = Math.hypot(x, z) || 1;
+    return { x: x / d, z: z / d };
+  };
+  const ahead = motion ? facing(s.track(target, caught - .2), s.track(target, caught), .2) : facing({ x: stem, z: from.z + inward * .4 }, spot, caught * .36);
+  const high = s.high = deep ? 1.85 : 1.6;
   s.paths[QB] = path([[0, qb.x, 0], [.3, qb.x, 0], [1.15, L - 7.6, .1], [Math.max(1.5, thrown - .15), release.x, release.z], [thrown + .6, release.x + .5, release.z]]);
-  const lead = { x: spot.x + (incomplete ? 1.3 : .25), z: spot.z + (incomplete ? inward * .5 : 0) };
+  s.face = Math.atan2(ahead.z, ahead.x);
+  const reach = incomplete ? 1.3 : .46, lead = s.meet = { x: spot.x + ahead.x * reach, z: spot.z + ahead.z * reach };
   const arc = GRAVITY * flight * flight / 8;
   s.ballFlight = t => {
     const u = (t - thrown) / flight;
-    if (u <= 1) return { x: lerp(release.x + .3, lead.x, u), y: lerp(2.1, 1.65, u) + 4 * arc * u * (1 - u), z: lerp(release.z, lead.z, u) };
+    if (u <= 1) return { x: lerp(release.x + .3, lead.x, u), y: lerp(2.1, high, u) + 4 * arc * u * (1 - u), z: lerp(release.z, lead.z, u) };
     const after = t - caught, vx = Math.min(6, (lead.x - release.x) / flight * .35);
     const drop = .42, slide = Math.min(after, 1.1);
-    const y = after < drop ? 1.65 - 1.45 * (after / drop) ** 2 : .2 + Math.abs(Math.sin((after - drop) * 7)) * .8 * Math.exp(-(after - drop) * 3);
+    const y = after < drop ? high - (high - .2) * (after / drop) ** 2 : .2 + Math.abs(Math.sin((after - drop) * 7)) * .8 * Math.exp(-(after - drop) * 3);
     return { x: lead.x + vx * slide, y, z: lead.z + inward * .4 * slide, tumble: after > drop };
   };
 
   if (picked) {
     // The defender covering the target gets there first and brings the ball back a little.
     const thief = s.thief = motion ? motion.nearest : { [WX]: 18, [WZ]: 19, [SLOT]: 15, [TE]: 17 }[target], d = start[thief];
-    if (motion) s.arrive = { [thief]: lead };
+    const at = facing(motion ? s.track(thief, caught - .2) : { x: lerp(d.x, spot.x, .6) + 1, z: lerp(d.z, spot.z, .5) }, motion ? s.track(thief, caught) : spot, motion ? .2 : caught * .5);
+    s.face = Math.atan2(at.z, at.x);
+    const stand = { x: lead.x - at.x * .46, z: lead.z - at.z * .46 };
+    if (motion) s.arrive = { [thief]: stand };
     s.whistle = caught + 1.1;
     s.finish = { x: spot.x - 5, z: spot.z + inward * 3 };
-    s.paths[thief] = path([[0, d.x, d.z], [caught * .5, lerp(d.x, spot.x, .6) + 1, lerp(d.z, spot.z, .5)], [caught, lead.x, lead.z], [s.whistle, s.finish.x, s.finish.z]]);
+    s.paths[thief] = path([[0, d.x, d.z], [caught * .5, lerp(d.x, spot.x, .6) + 1, lerp(d.z, spot.z, .5)], [caught, stand.x, stand.z], [s.whistle, s.finish.x, s.finish.z]]);
     s.possession = [[0, 'snap'], [.32, QB], [thrown, 'air'], [caught, thief]];
     s.tackle = thief;
     s.release = target;
@@ -206,9 +218,9 @@ function script(play, L, start, rnd, motion) {
   } else {
     const stop = touchdown ? Math.max(spot.x + .5, toEndZone) : end;
     const wander = clamp(spot.z + (rnd() - .5) * Math.min(12, (stop - spot.x) * .8), -EDGE + 1, EDGE - 1);
-    s.whistle = caught + Math.max(.4, Math.abs(stop - spot.x) / 7);
+    s.whistle = caught + Math.max(touchdown ? .4 : .65, Math.abs(stop - spot.x) / 7);
     // Give the closest defender time to get there.
-    if (motion && !touchdown) s.whistle = Math.max(s.whistle, caught + Math.min(...[15, 16, 17, 18, 19, 20, 21].map(i => dist(s.track(i, caught), { x: stop, z: wander }))) / 7.5);
+    if (motion && !touchdown) s.whistle = Math.max(s.whistle, caught + Math.min(...[15, 16, 17, 18, 19, 20, 21].map(i => dist(s.track(i, caught), { x: stop, z: wander }))) / 7.5 + DOWN / 2);
     points.push([s.whistle, stop, wander]);
     s.possession = [[0, 'snap'], [.32, QB], [thrown, 'air'], [caught, target]];
     s.finish = { x: stop, z: wander };
@@ -275,6 +287,18 @@ function pickTacklers(s, start, L) {
   return pool.map(i => [i, dist(from(i), s.finish)]).sort((a, b) => a[1] - b[1]).slice(0, 2).map(v => v[0]);
 }
 
+// A tackle starts with contact. The carrier then slows to a stop on the recorded spot as he
+// goes down, so his path gets half of DOWN longer.
+function contact(s) {
+  if (s.tackle === null || s.tackle === undefined) return null;
+  const run = s.paths[s.tackle], end = s.whistle;
+  s.whistle += DOWN / 2;
+  const slow = s.whistle - DOWN;
+  s.paths[s.tackle] = t => run(t < slow ? t : end - Math.max(0, s.whistle - t) ** 2 / (2 * DOWN));
+  const a = run(slow - .1), b = run(slow);
+  return { time: slow, heading: Math.atan2(b.z - a.z, b.x - a.x), from: [], back: false };
+}
+
 // `motion` holds the movement model's version of a pass play, if there is one.
 export function buildPlay(play, seed = 1, motion = null) {
   const rnd = random(seed * 7919 + 17), mirror = rnd() < .5 ? -1 : 1;
@@ -282,7 +306,7 @@ export function buildPlay(play, seed = 1, motion = null) {
   const start = lineUp(L, kicking);
   if (motion) for (const [i, p] of Object.entries(motion.tracks)) start[i] = { x: L + p[0], z: p[1] };
   const s = script(play, L, start, rnd, motion);
-  const tacklers = pickTacklers(s, start, L);
+  const tacklers = pickTacklers(s, start, L), hit = contact(s);
   const frames = Math.ceil((SNAP + s.whistle + AFTER) / DT) + 1;
   const players = new Float32Array(frames * 22 * STRIDE), ball = new Float32Array(frames * 6);
 
@@ -308,6 +332,22 @@ export function buildPlay(play, seed = 1, motion = null) {
     : [[0, 11], [1, 12], [3, 13], [4, 14], [2, 13]];
   const covers = { 18: WX, 19: WZ, 15: SLOT, 17: TE, 16: RB };
   const history = [];
+  // Run a tackler to the spot where he meets the carrier, on the side he comes from.
+  const meet = n => hit.time + n * .16;
+  const chase = (i, t, goal, limit) => {
+    const n = tacklers.indexOf(i), b = body[i], c = s.paths[s.tackle](meet(n)), left = meet(n) - t;
+    if (left > .45 || !hit.from[n]) {
+      let a = Math.atan2(b.z - c.z, b.x - c.x);
+      // The second man takes another side.
+      if (n && hit.from[0] !== undefined) { const apart = Math.atan2(Math.sin(a - hit.from[0]), Math.cos(a - hit.from[0])); if (Math.abs(apart) < 1.5) a = hit.from[0] + (apart < 0 ? -1.5 : 1.5); }
+      hit.from[n] = a;
+    }
+    const gap = n ? .72 : .6;
+    goal[i] = { x: c.x + Math.cos(hit.from[n]) * gap, z: c.z + Math.sin(hit.from[n]) * gap };
+    const far = dist(b, goal[i]);
+    limit[i] = clamp(far / Math.max(left, DT), .8, 9.6);
+    goal[i].exact = true;
+  };
   let last = null;
 
   for (let f = 0; f < frames; f++) {
@@ -334,11 +374,7 @@ export function buildPlay(play, seed = 1, motion = null) {
         // Defenders first, so blockers can react to them.
         for (let i = 11; i < 22; i++) {
           const b = body[i], man = covers[i];
-          if (tacklers.includes(i) && t > .5) {
-            const left = Math.max(s.whistle - t, DT);
-            const wait = s.tackle !== QB && s.action !== RUN && t < s.caught - .9;
-            if (!wait) { goal[i] = s.finish; limit[i] = clamp(dist(b, s.finish) / left, .8, 9.6); continue; }
-          }
+          if (tacklers.includes(i) && t > .5 && !(s.tackle !== QB && s.action !== RUN && t < s.caught - .9)) { chase(i, t, goal, limit); continue; }
           if (i < 15 || s.action === RUN) {
             goal[i] = t < .25 && i > 14 ? { x: b.x, z: b.z } : { x: anchor.x + (s.touchdown && t > 2 ? -1.5 : 0), z: anchor.z };
             if (i > 14 && t < .9) limit[i] = 3;
@@ -372,7 +408,7 @@ export function buildPlay(play, seed = 1, motion = null) {
       }
 
       // After an interception the receivers turn into tacklers.
-      if (s.thief && t > s.caught && !over) for (let i = 6; i < 11; i++) if (!s.paths[i] || i === s.release) goal[i] = s.finish;
+      if (s.thief && t > s.caught && !over) for (let i = 6; i < 11; i++) if (!s.paths[i] || i === s.release) { if (tacklers.includes(i)) chase(i, t, goal, limit); else { const b = body[i], far = Math.max(dist(b, s.finish), .01); goal[i] = { x: s.finish.x + (b.x - s.finish.x) / far * 2, z: s.finish.z + (b.z - s.finish.z) / far * 2 }; } }
 
       body.forEach((b, i) => {
         const moved = !over && s.leads?.(i, t) ? s.track(i, t) : null;
@@ -386,10 +422,16 @@ export function buildPlay(play, seed = 1, motion = null) {
         } else {
           const g = goal[i];
           let wx = 0, wz = 0;
-          if (g) { const dx = g.x - b.x, dz = g.z - b.z, d = Math.hypot(dx, dz); if (d > .05) { const v = Math.min(limit[i], d * 5); wx = dx / d * v; wz = dz / d * v; } }
+          if (g) { const dx = g.x - b.x, dz = g.z - b.z, d = Math.hypot(dx, dz); if (d > .05) { const v = Math.min(limit[i], g.exact ? limit[i] : d * 5); wx = dx / d * v; wz = dz / d * v; } }
           const k = 1 - Math.exp(-(over ? 3.2 : 9) * DT);
           b.vx += (wx - b.vx) * k; b.vz += (wz - b.vz) * k;
           b.x += b.vx * DT; b.z += b.vz * DT;
+        }
+        // From contact on, a tackler hangs on to the carrier.
+        const n = hit ? tacklers.indexOf(i) : -1;
+        if (n >= 0 && t >= meet(n) && hit.from[n] !== undefined) {
+          const c = s.paths[s.tackle](t), gap = n ? .72 : .6, from = before[i], dx = c.x + Math.cos(hit.from[n]) * gap - from.x, dz = c.z + Math.sin(hit.from[n]) * gap - from.z, d = Math.hypot(dx, dz);
+          if (d < 1.4 || b.on) { const step = d > .001 ? Math.min(1, 10 * DT / d) : 0; b.on = true; b.x = from.x + dx * step; b.z = from.z + dz * step; b.vx = b.vz = 0; }
         }
         b.crouch += ((kicking && (i === QB || i === RB) ? b.crouch : i < 5 || (i > 10 && i < 15) ? .22 : 0) - b.crouch) * .16;
         if (over) b.block += -b.block * .15;
@@ -405,20 +447,27 @@ export function buildPlay(play, seed = 1, motion = null) {
       // Keep bodies apart.
       const led = i => !over && s.leads?.(i, t);
       for (let i = 0; i < 22; i++) for (let j = i + 1; j < 22; j++) {
-        const a = body[i], b = body[j], d = dist(a, b), room = tacklers.includes(j) && i === s.tackle ? .55 : .82;
-        if (d >= room || d < .001) continue;
-        const fixA = !!s.paths[i] && !over && !(i === s.release && t > s.caught) || led(i), fixB = !!s.paths[j] && !over || led(j) || (tacklers.includes(j) && i === s.tackle);
+        const a = body[i], b = body[j], d = dist(a, b), down = [a, b].map((m, k) => m.on || (m.fall > .1 && [i, j][k] === s.tackle)), one = down[0] !== down[1];
+        const pile = [i, j].every(k => k === s.tackle || tacklers.includes(k)), room = pile ? .5 : one ? 1.35 : .82;
+        if (d >= room || d < .001 || (down[0] && down[1])) continue;
+        const fixA = down[0] || !!s.paths[i] && !over && !(i === s.release && t > s.caught) || led(i), fixB = down[1] || !!s.paths[j] && !over || led(j) || (tacklers.includes(j) && i === s.tackle);
         const px = (b.x - a.x) / d, pz = (b.z - a.z) / d, gap = Math.min(room - d, 4 * DT);
         if (!fixA) { const w = fixB ? 1 : .5; a.x -= px * gap * w; a.z -= pz * gap * w; }
         if (!fixB) { const w = fixA ? 1 : .5; b.x += px * gap * w; b.z += pz * gap * w; }
       }
-      if (over && s.tackle !== null && s.tackle !== undefined) {
-        const drop = ease((t - s.whistle) / .42);
-        body[s.tackle].fall = drop;
-        tacklers.forEach((i, n) => { if (dist(body[i], body[s.tackle]) < 1.6) body[i].fall = n ? drop * .55 : drop * .9; });
+      if (hit) {
+        if (t < hit.time) hit.back = hit.from[0] !== undefined && Math.cos(hit.from[0] - hit.heading) > .45;
+        body[s.tackle].fall = ease((t - hit.time - .1) / (DOWN - .02));
+        tacklers.forEach((i, n) => {
+          const b = body[i];
+          // Eased, so a man who gets there late joins in instead of snapping into place.
+          const toward = (from, to, seconds) => from + clamp(to - from, -DT / seconds, DT / seconds);
+          b.wrap = toward(b.wrap || 0, dist(b, body[s.tackle]) < 1.9 ? ease((t - meet(n) + .26) / .26) : 0, .15);
+          if (b.on) b.fall = toward(b.fall, ease((t - meet(n) + .04) / (DOWN + .06)), .27);
+        });
       }
       if (s.caught) {
-        const reach = ease((t - s.caught + .4) / .25) * (1 - ease((t - s.caught - .05) / .25));
+        const reach = ease((t - s.caught + .42) / .3) * (1 - ease((t - s.caught - .1) / .35));
         body[s.thief ?? lead].grab = reach;
         if (s.incomplete) for (let i = 15; i < 22; i++) if (dist(body[i], body[lead]) < 2.6) body[i].up = reach;
       }
@@ -444,7 +493,9 @@ export function buildPlay(play, seed = 1, motion = null) {
       let want = i < 11 ? 0 : Math.PI;
       const dropping = i === QB && s.lead !== QB, line = i < 5;
       if (live && !line && !dropping && b.block < .5) {
-        if (v > 2.4) want = Math.atan2(dz, dx);
+        if (s.caught && i === (s.thief ?? lead) && Math.abs(t - s.caught + .15) < .3) want = s.face;
+        else if (b.wrap > .2) want = Math.atan2(body[s.tackle].z - b.z, body[s.tackle].x - b.x);
+        else if (v > 2.4) want = Math.atan2(dz, dx);
         else if (!(over && b.fall)) want = Math.atan2(p.z - b.z, p.x - b.x);
         else want = b.heading;
         // Defensive backs backpedal while the play is still in front of them.
@@ -462,7 +513,7 @@ export function buildPlay(play, seed = 1, motion = null) {
       players[o + PHASE] = b.phase; players[o + SPEED] = b.shown; players[o + CROUCH] = b.crouch;
       players[o + BLOCK] = live && !over ? b.block : b.block * .5; players[o + FALL] = b.fall; players[o + ARMS_UP] = b.up;
       players[o + THROW] = i === QB && s.thrown ? clamp((t - s.thrown + .62) / 1.15, 0, 1) : 0;
-      players[o + CATCH] = b.grab || 0; players[o + BACKWARD] = b.back;
+      players[o + CATCH] = b.grab || 0; players[o + BACKWARD] = b.back; players[o + WRAP] = b.wrap || 0;
     });
     let dx = 1, dy = 0, dz = 0;
     if (p.held !== undefined) { dx = Math.cos(p.held); dz = Math.sin(p.held); }
@@ -489,8 +540,8 @@ export function buildPlay(play, seed = 1, motion = null) {
     frames, players, ball, focus, scrimmage: L, firstDown: Math.min(100, L + play.toGo),
     snap: SNAP, whistle: SNAP + s.whistle, duration: (frames - 1) * DT,
     touchdown: s.touchdown, tackled: s.tackle ?? null, tacklers, lead: lead ?? null,
-    passer: s.thrown ? { thrown: SNAP + s.thrown, caught: SNAP + s.caught } : null,
-    kick: !!kicking, incomplete: !!s.incomplete, sack: s.tackle === QB, turnover: play.turnover || null, thief: s.thief ?? null, holderAt: t => kicking ? null : holderAt(t - SNAP),
+    passer: s.thrown ? { thrown: SNAP + s.thrown, caught: SNAP + s.caught, meet: [s.meet.x, s.high, s.meet.z * mirror] } : null,
+    kick: !!kicking, incomplete: !!s.incomplete, sack: s.tackle === QB, fallBack: !!hit?.back, handoff: s.action === RUN && !kicking ? SNAP + .75 : null, loose: s.looseBall ? SNAP + s.possession.at(-1)[0] : null, turnover: play.turnover || null, thief: s.thief ?? null, holderAt: t => kicking ? null : holderAt(t - SNAP),
   };
 }
 
