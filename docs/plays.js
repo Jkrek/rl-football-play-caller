@@ -2,7 +2,8 @@
 //
 // The environment decides the call and the gain. Everything here is animation:
 // a scripted ball carrier always finishes on the recorded yard line while the
-// other players steer around him. No Three.js in this file, so Node can test it.
+// other players steer around him. On passes, the quarterback, receivers and coverage follow
+// paths from the trained movement model (docs/motion.json) until the ball arrives. No Three.js in this file, so Node can test it.
 //
 // Units are yards. x runs from the offense's goal line (0) to the far one (100),
 // z runs across the field and is positive to the offense's right.
@@ -75,7 +76,7 @@ function lineUp(L, kicking) {
 }
 
 // Decide who carries the ball, where, and when the whistle blows.
-function script(play, L, start, rnd) {
+function script(play, L, start, rnd, motion) {
   const { action, yardsToGoal } = play;
   const gain = Math.min(play.yards, yardsToGoal);
   const touchdown = play.yards >= yardsToGoal && action < FIELD_GOAL;
@@ -107,6 +108,7 @@ function script(play, L, start, rnd) {
   }
 
   const toEndZone = 100 + Math.min(4 + rnd() * 2, 7), lost = play.turnover;
+  if (motion) follow(s, motion, L);
   if (lost === 'fumble') return fumble(s, play, L, start, rnd);
 
   if (action === RUN) {
@@ -157,13 +159,14 @@ function script(play, L, start, rnd) {
   else if (gain >= 4) { target = rnd() < .5 ? SLOT : TE; air = Math.max(2, gain - 1 - rnd() * 3); }
   else { target = RB; air = Math.max(-1, gain - 1.5); }
   air = Math.min(air, 107 - L);
+  if (motion) target = motion.target;
 
   const from = start[target], inward = -Math.sign(from.z || 1);
-  const spot = { x: L + air, z: target === RB ? 6.5 : clamp(from.z + inward * (target === TE ? 1 + rnd() * 3 : 1.5 + rnd() * 5), -EDGE, EDGE) };
-  const release = { x: L - 6.5, z: .2 };
-  const flight = .3 + dist(release, spot) / 25;
+  const spot = motion ? { x: L + motion.spot[0], z: motion.spot[1] } : { x: L + air, z: target === RB ? 6.5 : clamp(from.z + inward * (target === TE ? 1 + rnd() * 3 : 1.5 + rnd() * 5), -EDGE, EDGE) };
+  const release = motion ? s.track(QB, motion.thrown) : { x: L - 6.5, z: .2 };
+  const flight = motion ? motion.caught - motion.thrown : .3 + dist(release, spot) / 25;
   const running = (dist(from, spot) + 1) / (target === RB ? 5.5 : 8.1);
-  const caught = Math.max((deep ? 2.5 : 1.8) + flight, running + .35);
+  const caught = motion ? motion.caught : Math.max((deep ? 2.5 : 1.8) + flight, running + .35);
   const thrown = caught - flight;
   const stem = lerp(from.x, spot.x, .62);
   const points = [[0, from.x, from.z], [.12, from.x, from.z], [caught * .64, stem, from.z + inward * .4], [caught, spot.x, spot.z]];
@@ -171,6 +174,7 @@ function script(play, L, start, rnd) {
   s.lead = target;
   s.picked = picked;
   s.thrown = thrown; s.caught = caught; s.spot = spot; s.incomplete = incomplete;
+  if (motion) s.arrive = { [target]: picked ? null : spot };
   s.paths[QB] = path([[0, qb.x, 0], [.3, qb.x, 0], [1.15, L - 7.6, .1], [Math.max(1.5, thrown - .15), release.x, release.z], [thrown + .6, release.x + .5, release.z]]);
   const lead = { x: spot.x + (incomplete ? 1.3 : .25), z: spot.z + (incomplete ? inward * .5 : 0) };
   const arc = GRAVITY * flight * flight / 8;
@@ -185,7 +189,8 @@ function script(play, L, start, rnd) {
 
   if (picked) {
     // The defender covering the target gets there first and brings the ball back a little.
-    const thief = s.thief = { [WX]: 18, [WZ]: 19, [SLOT]: 15, [TE]: 17 }[target], d = start[thief];
+    const thief = s.thief = motion ? motion.nearest : { [WX]: 18, [WZ]: 19, [SLOT]: 15, [TE]: 17 }[target], d = start[thief];
+    if (motion) s.arrive = { [thief]: lead };
     s.whistle = caught + 1.1;
     s.finish = { x: spot.x - 5, z: spot.z + inward * 3 };
     s.paths[thief] = path([[0, d.x, d.z], [caught * .5, lerp(d.x, spot.x, .6) + 1, lerp(d.z, spot.z, .5)], [caught, lead.x, lead.z], [s.whistle, s.finish.x, s.finish.z]]);
@@ -202,6 +207,8 @@ function script(play, L, start, rnd) {
     const stop = touchdown ? Math.max(spot.x + .5, toEndZone) : end;
     const wander = clamp(spot.z + (rnd() - .5) * Math.min(12, (stop - spot.x) * .8), -EDGE + 1, EDGE - 1);
     s.whistle = caught + Math.max(.4, Math.abs(stop - spot.x) / 7);
+    // Give the closest defender time to get there.
+    if (motion && !touchdown) s.whistle = Math.max(s.whistle, caught + Math.min(...[15, 16, 17, 18, 19, 20, 21].map(i => dist(s.track(i, caught), { x: stop, z: wander }))) / 7.5);
     points.push([s.whistle, stop, wander]);
     s.possession = [[0, 'snap'], [.32, QB], [thrown, 'air'], [caught, target]];
     s.finish = { x: stop, z: wander };
@@ -209,7 +216,8 @@ function script(play, L, start, rnd) {
   }
   s.paths[target] = path(points);
 
-  // Everyone else runs a pattern that suits the call.
+  if (motion) { delete s.paths[QB]; return s; }
+  // Without the model, everyone else runs a pattern that suits the call.
   const routes = deep
     ? { [WX]: [30, 1], [WZ]: [24, 9], [SLOT]: [15, 7], [TE]: [11, -1], [RB]: [1, -6] }
     : { [WX]: [8, 1], [WZ]: [6, 7], [SLOT]: [6, -4], [TE]: [6, 2], [RB]: [1, -6] };
@@ -222,6 +230,21 @@ function script(play, L, start, rnd) {
       [t2 + 2.5, Math.min(far + 3, 108), clamp(a.z + inside * (cut + 3), -EDGE, EDGE)]]);
   }
   return s;
+}
+
+// Read the movement model's paths, which hold ten positions a second relative to scrimmage.
+function follow(s, motion, L) {
+  const tracks = motion.tracks;
+  // The league's data stops following the quarterback once he throws, so he stops there too.
+  s.leads = (i, t) => tracks[i] !== undefined && t <= (i === QB ? motion.thrown : motion.caught) && !(i === QB && s.lead === QB);
+  s.track = (i, t) => {
+    const p = tracks[i], n = p.length / 2, at = clamp(t * 10, 0, n - 1), f = Math.min(Math.floor(at), n - 2), u = at - f;
+    const here = { x: L + lerp(p[f * 2], p[f * 2 + 2], u), z: lerp(p[f * 2 + 1], p[f * 2 + 3], u) };
+    // Close the last few inches so the ball lands in the right hands.
+    const aim = s.arrive?.[i];
+    if (aim) { const w = ease(t / motion.caught) ** 2; here.x += (aim.x - L - p[n * 2 - 2]) * w; here.z += (aim.z - p[n * 2 - 1]) * w; }
+    return here;
+  };
 }
 
 // A ball carrier or passer loses the ball, and the nearest defender falls on it.
@@ -247,14 +270,18 @@ function pickTacklers(s, start, L) {
   if (s.thief) return [s.lead];
   if (s.tackle === null || s.tackle === undefined) return [];
   const sack = s.tackle === QB, stuffed = s.action === RUN && s.gain <= 2;
+  const from = i => s.track && i > 14 && !sack ? s.track(i, s.caught) : start[i];
   const pool = sack ? [11, 12, 13, 14] : stuffed ? [12, 13, 16] : [15, 16, 17, 18, 19, 20, 21];
-  return pool.map(i => [i, dist(start[i], s.finish)]).sort((a, b) => a[1] - b[1]).slice(0, 2).map(v => v[0]);
+  return pool.map(i => [i, dist(from(i), s.finish)]).sort((a, b) => a[1] - b[1]).slice(0, 2).map(v => v[0]);
 }
 
-export function buildPlay(play, seed = 1) {
+// `motion` holds the movement model's version of a pass play, if there is one.
+export function buildPlay(play, seed = 1, motion = null) {
   const rnd = random(seed * 7919 + 17), mirror = rnd() < .5 ? -1 : 1;
   const L = 100 - play.yardsToGoal, kicking = play.action >= FIELD_GOAL ? play.action : 0;
-  const start = lineUp(L, kicking), s = script(play, L, start, rnd);
+  const start = lineUp(L, kicking);
+  if (motion) for (const [i, p] of Object.entries(motion.tracks)) start[i] = { x: L + p[0], z: p[1] };
+  const s = script(play, L, start, rnd, motion);
   const tacklers = pickTacklers(s, start, L);
   const frames = Math.ceil((SNAP + s.whistle + AFTER) / DT) + 1;
   const players = new Float32Array(frames * 22 * STRIDE), ball = new Float32Array(frames * 6);
@@ -348,8 +375,12 @@ export function buildPlay(play, seed = 1) {
       if (s.thief && t > s.caught && !over) for (let i = 6; i < 11; i++) if (!s.paths[i] || i === s.release) goal[i] = s.finish;
 
       body.forEach((b, i) => {
+        const moved = !over && s.leads?.(i, t) ? s.track(i, t) : null;
         const scripted = i === s.release && t > s.caught ? null : s.paths[i];
-        if (scripted && !(over && i !== (s.thief ?? lead))) {
+        if (moved) {
+          b.vx = lerp(b.vx, (moved.x - b.x) / DT, .5); b.vz = lerp(b.vz, (moved.z - b.z) / DT, .5);
+          b.x = moved.x; b.z = moved.z;
+        } else if (scripted && !(over && i !== (s.thief ?? lead))) {
           const p = scripted(t);
           b.x = p.x; b.z = p.z;
         } else {
@@ -367,15 +398,16 @@ export function buildPlay(play, seed = 1) {
       // Nobody but a tackler reaches the ball carrier before the whistle.
       const holder = holderAt(t);
       if (typeof holder === 'number' && !over) for (let i = 11; i < 22; i++) {
-        if (tacklers.includes(i) && free(i)) continue;
+        if ((tacklers.includes(i) && free(i)) || s.leads?.(i, t)) continue;
         const b = body[i], c = body[holder], d = dist(b, c), keep = s.touchdown ? 2.6 : 1.7;
         if (d < keep) { const px = d > .01 ? (b.x - c.x) / d : 1, pz = d > .01 ? (b.z - c.z) / d : 0; const push = Math.min(keep - d, 5 * DT); b.x += px * push; b.z += pz * push; }
       }
       // Keep bodies apart.
+      const led = i => !over && s.leads?.(i, t);
       for (let i = 0; i < 22; i++) for (let j = i + 1; j < 22; j++) {
         const a = body[i], b = body[j], d = dist(a, b), room = tacklers.includes(j) && i === s.tackle ? .55 : .82;
         if (d >= room || d < .001) continue;
-        const fixA = !!s.paths[i] && !over && !(i === s.release && t > s.caught), fixB = !!s.paths[j] && !over || (tacklers.includes(j) && i === s.tackle);
+        const fixA = !!s.paths[i] && !over && !(i === s.release && t > s.caught) || led(i), fixB = !!s.paths[j] && !over || led(j) || (tacklers.includes(j) && i === s.tackle);
         const px = (b.x - a.x) / d, pz = (b.z - a.z) / d, gap = Math.min(room - d, 4 * DT);
         if (!fixA) { const w = fixB ? 1 : .5; a.x -= px * gap * w; a.z -= pz * gap * w; }
         if (!fixB) { const w = fixA ? 1 : .5; b.x += px * gap * w; b.z += pz * gap * w; }

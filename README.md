@@ -4,7 +4,7 @@ When is a field goal worth more than another attempt at a first down? This proje
 
 [![The trained agent calling a touchdown drive in the 3D replay](docs/replay.gif)](https://jkrek.github.io/rl-football-play-caller/)
 
-**[Open the interactive 3D replay](https://jkrek.github.io/rl-football-play-caller/)** to step through drives called by the new agent, the first agent and real NFL coaches with the same luck. The panel shows what each one is thinking before the snap. Calls, numbers and results come from the simulator. It has no players, so their movement is animated to match each result.
+**[Open the interactive 3D replay](https://jkrek.github.io/rl-football-play-caller/)** to step through drives called by the new agent, the first agent and real NFL coaches with the same luck. The panel shows what each one is thinking before the snap. Calls, numbers and results come from the simulator. It has no players of its own, so passes are acted out by a [movement model](#a-model-of-how-players-move) trained on NFL tracking data, and blocking, runs and tackles are animated to match the result.
 
 ## Results
 
@@ -68,6 +68,29 @@ flowchart TD
 - No clock, score, penalties, weather or opponent strength. Plays from the last two minutes of each half are left out.
 - Sacks and scrambles have no recorded depth, so short and deep passes share the same pressure risk. Deep passes probably carry more.
 - Coaches choose when to call each play. The model adjusts for down, distance and field position, but not for matchups or formation.
+
+## A model of how players move
+
+On passes, the quarterback, five receivers and seven defenders in the replay follow a small neural network, not a script. Every tenth of a second each player looks at every other player, updates a memory and chooses an acceleration. Defenders are not told where the ball is going until it is thrown.
+
+It is trained on 10,305 plays from weeks 1–14 of the 2023 season and graded on 3,067 plays from weeks 15–18. The error covers the time the ball is in the air, using the [Big Data Bowl 2026](https://www.kaggle.com/competitions/nfl-big-data-bowl-2026-prediction) metric (RMSE per axis, in yards).
+
+| Prediction | Held-out error |
+|---|---:|
+| **Movement model** | **0.66** |
+| Keep the same velocity, target runs to the ball | 1.58 |
+| Keep the same velocity | 1.63 |
+
+The targeted receiver is off by 0.43 and defenders by 0.73. For scale, the competition was won at 0.463 on different games. This model has 93,000 parameters, trains in about 50 minutes on two CPU cores and also plays whole downs from the snap, which that contest did not ask for. Over a whole down it is much less certain: after three to five seconds, held-out defenders end up 3.9 yards off per axis, because many coverages fit the same formation.
+
+For the replay, the recorded result fixes the call and the gain. The model acts out 96 versions of each pass, and the one whose separation best fits the result is kept. [Report](benchmarks/movement.json)
+
+```bash
+python -m movement.train      # needs your own copy of the tracking data
+python -m movement.generate   # writes docs/motion.json
+```
+
+The tracking data is not in this repository. The NFL's rules allow non-commercial use and forbid passing the data on, so download it from Kaggle into `data/tracking/`. Treat the trained movement weights as non-commercial too.
 
 ## The first version
 

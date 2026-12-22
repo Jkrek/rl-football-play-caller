@@ -14,6 +14,7 @@ const ENDS = [['td', 'Touchdown', ['touchdown']], ['fg', 'Field goal', ['field g
 const percent = p => p >= .995 ? '100%' : p < .005 ? '0%' : `${Math.round(p * 100)}%`;
 const signed = v => v.toFixed(2).replace('-', '\u2212');
 
+let motion = {};
 const state = { row: 0, policy: 'agent', index: 0, time: 0, playing: false, speed: 1, plays: [], marked: null };
 let replay, stage, dirty = true, previous = 0;
 
@@ -35,7 +36,7 @@ function choices(id, options, active, pick) {
 function openDrive(row, policy) {
   Object.assign(state, { row, policy, index: 0, time: 0 });
   const d = drive();
-  state.plays = d.plays.map((p, i) => buildPlay(p, d.seed + i));
+  state.plays = d.plays.map((p, i) => buildPlay(p, d.seed + i, motion[`${row}.${policy}.${i}`]));
   for (const b of $('drives').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.key === `${row}${policy}`);
   $('chips').replaceChildren(...d.plays.map((p, i) => {
     const li = el('li'), b = el('button'), s = situation(p);
@@ -148,9 +149,8 @@ function summary() {
 }
 
 async function start() {
-  const response = await fetch('./drives.json');
-  if (!response.ok) throw new Error('drives.json did not load');
-  replay = await response.json();
+  const read = async file => { const r = await fetch(file); if (!r.ok) throw new Error(`${file} did not load`); return r.json(); };
+  [replay, motion] = await Promise.all([read('./drives.json'), read('./motion.json')]);
   // Field and jersey numbers are drawn once, so wait briefly for the typeface.
   await Promise.race([document.fonts.load('700 40px "Barlow Condensed"'), new Promise(r => setTimeout(r, 1500))]).catch(() => {});
 

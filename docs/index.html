@@ -133,7 +133,7 @@ a{color:#1b47b8;text-underline-offset:2px}
     <p class="keys" id="keys"></p>
     <p class="note" style="margin-top:9px">Net points subtract what the other team can expect from where it takes over.</p>
   </section>
-  <p class="note foot">Calls, numbers and results come from a drive simulator fit to 2020–2023 NFL plays. It has no players, so their movement is animated to match each result. <a href="https://github.com/Jkrek/rl-football-play-caller">See the code on GitHub</a>. Motion data: mocap.cs.cmu.edu, funded by NSF EIA-0196217.</p>
+  <p class="note foot">Calls, numbers and results come from a drive simulator fit to 2020–2023 NFL plays. It has no players of its own. On passes, the quarterback, receivers and coverage follow a movement model trained on NFL tracking data. Blocking, runs and tackles are animated to match the result. <a href="https://github.com/Jkrek/rl-football-play-caller">See the code on GitHub</a>. Motion data: mocap.cs.cmu.edu, funded by NSF EIA-0196217.</p>
 </aside>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <script type="module" src="./main.js"></script>

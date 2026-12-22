@@ -1,0 +1,39 @@
+{
+ "metric": "RMSE per axis in yards after the throw (Big Data Bowl 2026 metric)",
+ "train_weeks": [
+  1,
+  2,
+  3,
+  4,
+  5,
+  6,
+  7,
+  8,
+  9,
+  10,
+  11,
+  12,
+  13,
+  14
+ ],
+ "held_out_weeks": [
+  15,
+  16,
+  17,
+  18
+ ],
+ "train_plays": 10305,
+ "held_out_plays": 3067,
+ "model": {
+  "target": 0.42574241757392883,
+  "coverage": 0.7296870350837708,
+  "all": 0.6573904156684875
+ },
+ "same velocity": 1.6277568340301514,
+ "same velocity, target runs to the ball": 1.583052635192871,
+ "model, whole play from the snap": {
+  "target": 1.3812286853790283,
+  "coverage": 3.8985772132873535,
+  "all": 3.376927375793457
+ }
+}
