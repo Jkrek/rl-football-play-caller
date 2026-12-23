@@ -1,233 +1,322 @@
 {
  "source": "nflverse play-by-play, 2020-2023",
- "start": [
-  1,
-  10,
-  75
- ],
  "models": {
   "agent-adjusted.pt": "56f55a9a89d5a69e3cb29ecadbb9012f9e289fc60b8916ac4244a7f7f0bdec1b",
   "agent.pt": "cf868b949d3558ca2e881bbf05f4dc9600e9586c40fcb20b71bdfe5ac592bf3d",
+  "clock.npz": "2d35e8636d24a375684fee4f10de9c7573295b698a893ff80fe5b9398273594a",
   "coaches.pt": "b11d2a1bec85a56ae9472fb04022e5aca73b62512c0633d8312d57fa3ac5d8f6",
   "film.npz": "349ae1df7199d01099f5c64be7caa1655fd0a6da987827d0fbd4d7ca33da1730",
+  "game-agent.pt": "e4804e89d132399a735d3b71810d3d854f12e3d49db83b4673fdcbf7bd2c1282",
+  "game-chance.pt": "6c6dea4a2d6d7cb0fc01dbbffdeae014954d5e821501f99a1d9fafb6bbd4a9e5",
+  "game-coaches.pt": "2169b1d69e9f96329b82ef56063de93de387aca01b1f5f29ffb9e8554b0f3fe5",
   "looks.pt": "46aadd2ce63b441d7e0645946af4dd209b2345b814554b9f933d3155937fcd4a",
   "movement.pt": "8104e33e2e37aaae4ec190d2e88c514332f38bbaa8eaba2054af15bf53a90450",
   "outcomes.pt": "e1b94491a1e41d3519eadb3eec1752613a3f55c7b9d9e394f069354ef552dc09",
   "real-looks.pt": "d5fee3aac18af1910f0e91cf8c9734d0a5bc4a771b49170ad698ebc47ac6611c",
   "simulator.npz": "e045924d6f64958a55403ef3c020f9189f95598a43ddde1b061f3afe525e571d"
  },
- "summary": {
-  "agent": {
-   "drives": 10000,
-   "results": {
-    "punt": 3529,
-    "touchdown": 2611,
-    "field goal": 1377,
-    "turnover on downs": 956,
-    "interception": 623,
-    "fumble": 561,
-    "missed field goal": 212,
-    "returned for a touchdown": 112,
-    "punt returned for a touchdown": 19
-   },
-   "calls": [
-    25303,
-    33291,
-    7992,
-    1589,
-    3548
-   ],
-   "value": 1.019
-  },
-  "original": {
-   "drives": 10000,
-   "results": {
-    "turnover on downs": 4828,
-    "touchdown": 3273,
-    "fumble": 927,
-    "interception": 881,
-    "returned for a touchdown": 91
-   },
-   "calls": [
-    54959,
-    0,
-    19658,
-    0,
-    0
-   ],
-   "value": 0.726
-  },
-  "coaches": {
-   "drives": 10000,
-   "results": {
-    "punt": 4283,
-    "touchdown": 2240,
-    "field goal": 1407,
-    "turnover on downs": 645,
-    "interception": 567,
-    "fumble": 518,
-    "missed field goal": 215,
-    "returned for a touchdown": 103,
-    "punt returned for a touchdown": 22
-   },
-   "calls": [
-    25887,
-    31348,
-    6631,
-    1622,
-    4305
-   ],
-   "value": 0.856
+ "games": {
+  "network": 0.5479,
+  "fourth": 0.5261,
+  "blind": 0.4779,
+  "best": 0.5528
+ },
+ "ends": {
+  "drives": 4000,
+  "results": {
+   "turnover on downs": 2498,
+   "touchdown": 792,
+   "interception": 230,
+   "field goal": 180,
+   "fumble": 174,
+   "returned for a touchdown": 52,
+   "punt": 43,
+   "missed field goal": 30,
+   "punt returned for a touchdown": 1
   }
  },
- "gambles": {
-  "drives": 548,
-  "scored": 199,
-  "stopped": 227
- },
- "defense": {
-  "agent": [
-   1.019,
-   0.951
-  ],
-  "first network": [
-   1.182,
-   0.876
-  ],
-  "coaches": [
-   0.856,
-   0.83
-  ]
- },
+ "contexts": [
+  {
+   "label": "Down 10, 6:00 left",
+   "down": 4,
+   "toGo": 4,
+   "yardsToGoal": 62,
+   "lead": -10,
+   "left": 360,
+   "half": 1
+  },
+  {
+   "label": "Tied, 1:10 left",
+   "down": 1,
+   "toGo": 10,
+   "yardsToGoal": 75,
+   "lead": 0,
+   "left": 70,
+   "half": 1
+  },
+  {
+   "label": "Down 4, 2:00 left",
+   "down": 1,
+   "toGo": 10,
+   "yardsToGoal": 70,
+   "lead": -4,
+   "left": 120,
+   "half": 1
+  },
+  {
+   "label": "Tied, second quarter",
+   "down": 4,
+   "toGo": 1,
+   "yardsToGoal": 60,
+   "lead": 0,
+   "left": 900,
+   "half": 0
+  }
+ ],
  "drives": [
   {
    "agent": {
-    "seed": 4660,
+    "seed": 105,
     "result": "touchdown",
-    "points": 7,
     "plays": [
+     {
+      "down": 4,
+      "toGo": 4,
+      "yardsToGoal": 62,
+      "lead": -10,
+      "left": 360,
+      "half": 1,
+      "action": 1,
+      "yards": 8,
+      "mix": [
+       0.03,
+       0.676,
+       0.285,
+       0.0,
+       0.009
+      ],
+      "q": [
+       0.0472,
+       0.0486,
+       0.0468,
+       0.0129,
+       0.0233
+      ]
+     },
      {
       "down": 1,
       "toGo": 10,
-      "yardsToGoal": 75,
-      "action": 1,
-      "yards": 0,
-      "q": [
-       0.873,
-       0.905,
-       1.001,
-       -3.876,
-       -1.252
-      ],
+      "yardsToGoal": 54,
+      "lead": -10,
+      "left": 315,
+      "half": 1,
+      "action": 2,
+      "yards": 24,
       "mix": [
-       0.456,
-       0.419,
-       0.125,
+       0.066,
+       0.701,
+       0.233,
+       0.0,
+       0.0
+      ],
+      "q": [
+       0.0651,
+       0.0719,
+       0.0896,
+       0.0154,
+       0.0186
+      ]
+     },
+     {
+      "down": 1,
+      "toGo": 10,
+      "yardsToGoal": 30,
+      "lead": -10,
+      "left": 285,
+      "half": 1,
+      "action": 1,
+      "yards": 7,
+      "mix": [
+       0.086,
+       0.664,
+       0.25,
+       0.0,
+       0.0
+      ],
+      "q": [
+       0.0947,
+       0.1047,
+       0.1225,
+       0.0658,
+       0.0139
+      ]
+     },
+     {
+      "down": 2,
+      "toGo": 3,
+      "yardsToGoal": 23,
+      "lead": -10,
+      "left": 280,
+      "half": 1,
+      "action": 1,
+      "yards": 12,
+      "mix": [
+       0.254,
+       0.577,
+       0.169,
+       0.0,
+       0.0
+      ],
+      "q": [
+       0.1095,
+       0.1176,
+       0.1297,
+       0.0855,
+       0.013
+      ]
+     },
+     {
+      "down": 1,
+      "toGo": 10,
+      "yardsToGoal": 11,
+      "lead": -10,
+      "left": 235,
+      "half": 1,
+      "action": 1,
+      "yards": 5,
+      "mix": [
+       0.187,
+       0.756,
+       0.057,
+       0.0,
+       0.0
+      ],
+      "q": [
+       0.1098,
+       0.1236,
+       0.1157,
+       0.0688,
+       0.0069
+      ]
+     },
+     {
+      "down": 2,
+      "toGo": 5,
+      "yardsToGoal": 6,
+      "lead": -10,
+      "left": 210,
+      "half": 1,
+      "action": 0,
+      "yards": 6,
+      "mix": [
+       0.245,
+       0.747,
+       0.007,
+       0.0,
+       0.0
+      ],
+      "q": [
+       0.1069,
+       0.1168,
+       0.0917,
+       0.0661,
+       0.0048
+      ]
+     }
+    ]
+   },
+   "blind": {
+    "seed": 105,
+    "result": "punt",
+    "plays": [
+     {
+      "down": 4,
+      "toGo": 4,
+      "yardsToGoal": 62,
+      "lead": -10,
+      "left": 360,
+      "half": 1,
+      "action": 4,
+      "yards": 0,
+      "mix": [
+       0.014,
+       0.098,
+       0.01,
+       0.0,
+       0.878
+      ],
+      "opponentStart": 80
+     }
+    ]
+   },
+   "coaches": {
+    "seed": 105,
+    "result": "interception",
+    "plays": [
+     {
+      "down": 4,
+      "toGo": 4,
+      "yardsToGoal": 62,
+      "lead": -10,
+      "left": 360,
+      "half": 1,
+      "action": 2,
+      "yards": 12,
+      "mix": [
+       0.023,
+       0.531,
+       0.234,
+       0.001,
+       0.211
+      ]
+     },
+     {
+      "down": 1,
+      "toGo": 10,
+      "yardsToGoal": 50,
+      "lead": -10,
+      "left": 315,
+      "half": 1,
+      "action": 2,
+      "yards": 24,
+      "mix": [
+       0.117,
+       0.687,
+       0.196,
+       0.0,
+       0.0
+      ]
+     },
+     {
+      "down": 1,
+      "toGo": 10,
+      "yardsToGoal": 26,
+      "lead": -10,
+      "left": 285,
+      "half": 1,
+      "action": 0,
+      "yards": 4,
+      "mix": [
+       0.142,
+       0.651,
+       0.206,
        0.0,
        0.0
       ]
      },
      {
       "down": 2,
-      "toGo": 10,
-      "yardsToGoal": 75,
+      "toGo": 6,
+      "yardsToGoal": 22,
+      "lead": -10,
+      "left": 280,
+      "half": 1,
       "action": 1,
-      "yards": 8,
-      "q": [
-       0.326,
-       0.384,
-       0.461,
-       -3.902,
-       -1.255
-      ],
+      "yards": 12,
       "mix": [
-       0.232,
-       0.625,
-       0.144,
-       0.0,
-       0.0
-      ]
-     },
-     {
-      "down": 3,
-      "toGo": 2,
-      "yardsToGoal": 67,
-      "action": 0,
-      "yards": 0,
-      "q": [
-       0.887,
-       0.922,
-       0.994,
-       -3.527,
-       -0.85
-      ],
-      "mix": [
-       0.374,
-       0.5,
-       0.126,
-       0.0,
-       0.0
-      ]
-     },
-     {
-      "down": 4,
-      "toGo": 2,
-      "yardsToGoal": 67,
-      "action": 1,
-      "yards": 22,
-      "q": [
-       -0.14,
-       -0.034,
-       -0.376,
-       -3.534,
-       -0.86
-      ],
-      "mix": [
-       0.33,
-       0.317,
-       0.025,
-       0.0,
-       0.328
-      ]
-     },
-     {
-      "down": 1,
-      "toGo": 10,
-      "yardsToGoal": 45,
-      "action": 0,
-      "yards": 10,
-      "q": [
-       2.434,
-       2.469,
-       2.516,
-       -0.966,
-       -0.303
-      ],
-      "mix": [
-       0.474,
-       0.399,
-       0.127,
-       0.0,
-       0.0
-      ]
-     },
-     {
-      "down": 1,
-      "toGo": 10,
-      "yardsToGoal": 35,
-      "action": 1,
-      "yards": 25,
-      "q": [
-       3.012,
-       3.039,
-       3.088,
-       0.588,
-       -0.402
-      ],
-      "mix": [
-       0.507,
-       0.368,
-       0.124,
+       0.139,
+       0.685,
+       0.175,
        0.0,
        0.0
       ]
@@ -236,457 +325,158 @@
       "down": 1,
       "toGo": 10,
       "yardsToGoal": 10,
+      "lead": -10,
+      "left": 235,
+      "half": 1,
       "action": 1,
-      "yards": 10,
-      "q": [
-       4.094,
-       4.179,
-       3.728,
-       1.988,
-       -0.674
-      ],
-      "mix": [
-       0.475,
-       0.521,
-       0.005,
-       0.0,
-       0.0
-      ]
-     }
-    ]
-   },
-   "original": {
-    "seed": 4660,
-    "result": "fumble",
-    "points": 0,
-    "plays": [
-     {
-      "down": 1,
-      "toGo": 10,
-      "yardsToGoal": 75,
-      "action": 0,
-      "yards": 1,
-      "q": [
-       6.275,
-       6.101,
-       6.178,
-       0.136,
-       -0.476
-      ]
-     },
-     {
-      "down": 2,
-      "toGo": 9,
-      "yardsToGoal": 74,
-      "action": 0,
       "yards": 5,
-      "q": [
-       6.209,
-       6.001,
-       6.053,
-       0.095,
-       -0.528
-      ]
-     },
-     {
-      "down": 3,
-      "toGo": 4,
-      "yardsToGoal": 69,
-      "action": 0,
-      "yards": 1,
-      "q": [
-       6.499,
-       6.207,
-       6.215,
-       -0.007,
-       -0.584
-      ]
-     },
-     {
-      "down": 4,
-      "toGo": 3,
-      "yardsToGoal": 68,
-      "action": 0,
-      "yards": 21,
-      "q": [
-       6.438,
-       6.111,
-       6.095,
-       -0.031,
-       -0.6
-      ]
-     },
-     {
-      "down": 1,
-      "toGo": 10,
-      "yardsToGoal": 47,
-      "action": 2,
-      "yards": 44,
-      "q": [
-       6.481,
-       6.297,
-       6.57,
-       1.294,
-       -0.485
-      ]
-     },
-     {
-      "down": 1,
-      "toGo": 3,
-      "yardsToGoal": 3,
-      "action": 2,
-      "yards": 0,
-      "opponentStart": 94,
-      "turnover": "fumble",
-      "q": [
-       7.431,
-       7.378,
-       7.49,
-       3.339,
-       -0.47
-      ]
-     }
-    ]
-   },
-   "coaches": {
-    "seed": 4660,
-    "result": "punt",
-    "points": 0,
-    "plays": [
-     {
-      "down": 1,
-      "toGo": 10,
-      "yardsToGoal": 75,
-      "action": 1,
-      "yards": 0,
-      "mix": [
-       0.499,
-       0.412,
-       0.089,
-       0.0,
-       0.0
-      ]
-     },
-     {
-      "down": 2,
-      "toGo": 10,
-      "yardsToGoal": 75,
-      "action": 1,
-      "yards": 8,
-      "mix": [
-       0.277,
-       0.614,
-       0.109,
-       0.0,
-       0.0
-      ]
-     },
-     {
-      "down": 3,
-      "toGo": 2,
-      "yardsToGoal": 67,
-      "action": 0,
-      "yards": 0,
-      "mix": [
-       0.413,
-       0.49,
-       0.098,
-       0.0,
-       0.0
-      ]
-     },
-     {
-      "down": 4,
-      "toGo": 2,
-      "yardsToGoal": 67,
-      "action": 4,
-      "yards": 0,
-      "opponentStart": 76,
-      "mix": [
-       0.078,
-       0.053,
-       0.013,
-       0.0,
-       0.856
-      ]
-     }
-    ]
-   }
-  },
-  {
-   "agent": {
-    "seed": 6849,
-    "result": "touchdown",
-    "points": 7,
-    "plays": [
-     {
-      "down": 1,
-      "toGo": 10,
-      "yardsToGoal": 75,
-      "action": 2,
-      "yards": 12,
-      "q": [
-       0.873,
-       0.905,
-       1.001,
-       -3.876,
-       -1.252
-      ],
-      "mix": [
-       0.456,
-       0.419,
-       0.125,
-       0.0,
-       0.0
-      ]
-     },
-     {
-      "down": 1,
-      "toGo": 10,
-      "yardsToGoal": 63,
-      "action": 1,
-      "yards": 8,
-      "q": [
-       1.49,
-       1.533,
-       1.603,
-       -3.218,
-       -0.675
-      ],
-      "mix": [
-       0.437,
-       0.433,
-       0.13,
-       0.0,
-       0.0
-      ]
-     },
-     {
-      "down": 2,
-      "toGo": 2,
-      "yardsToGoal": 55,
-      "action": 1,
-      "yards": 0,
-      "q": [
-       1.983,
-       2.022,
-       2.177,
-       -2.542,
-       -0.392
-      ],
-      "mix": [
-       0.586,
-       0.297,
-       0.117,
-       0.0,
-       0.0
-      ]
-     },
-     {
-      "down": 3,
-      "toGo": 2,
-      "yardsToGoal": 55,
-      "action": 2,
-      "yards": 0,
-      "q": [
-       1.501,
-       1.538,
-       1.602,
-       -2.533,
-       -0.395
-      ],
-      "mix": [
-       0.423,
-       0.459,
-       0.118,
-       0.0,
-       0.0
-      ]
-     },
-     {
-      "down": 4,
-      "toGo": 2,
-      "yardsToGoal": 55,
-      "action": 1,
-      "yards": 55,
-      "q": [
-       0.53,
-       0.623,
-       0.232,
-       -2.457,
-       -0.421
-      ],
-      "mix": [
-       0.416,
-       0.489,
-       0.034,
-       0.0,
-       0.062
-      ]
-     }
-    ]
-   },
-   "original": {
-    "seed": 6849,
-    "result": "turnover on downs",
-    "points": 0,
-    "plays": [
-     {
-      "down": 1,
-      "toGo": 10,
-      "yardsToGoal": 75,
-      "action": 0,
-      "yards": 3,
-      "q": [
-       6.275,
-       6.101,
-       6.178,
-       0.136,
-       -0.476
-      ]
-     },
-     {
-      "down": 2,
-      "toGo": 7,
-      "yardsToGoal": 72,
-      "action": 0,
-      "yards": 5,
-      "q": [
-       6.387,
-       6.152,
-       6.199,
-       0.043,
-       -0.56
-      ]
-     },
-     {
-      "down": 3,
-      "toGo": 2,
-      "yardsToGoal": 67,
-      "action": 0,
-      "yards": 1,
-      "q": [
-       6.673,
-       6.354,
-       6.35,
-       -0.032,
-       -0.572
-      ]
-     },
-     {
-      "down": 4,
-      "toGo": 1,
-      "yardsToGoal": 66,
-      "action": 0,
-      "yards": 0,
-      "q": [
-       6.612,
-       6.257,
-       6.229,
-       -0.064,
-       -0.582
-      ]
-     }
-    ]
-   },
-   "coaches": {
-    "seed": 6849,
-    "result": "punt",
-    "points": 0,
-    "plays": [
-     {
-      "down": 1,
-      "toGo": 10,
-      "yardsToGoal": 75,
-      "action": 2,
-      "yards": 12,
-      "mix": [
-       0.499,
-       0.412,
-       0.089,
-       0.0,
-       0.0
-      ]
-     },
-     {
-      "down": 1,
-      "toGo": 10,
-      "yardsToGoal": 63,
-      "action": 1,
-      "yards": 8,
-      "mix": [
-       0.486,
-       0.416,
-       0.099,
-       0.0,
-       0.0
-      ]
-     },
-     {
-      "down": 2,
-      "toGo": 2,
-      "yardsToGoal": 55,
-      "action": 1,
-      "yards": 0,
-      "mix": [
-       0.645,
-       0.287,
-       0.068,
-       0.0,
-       0.0
-      ]
-     },
-     {
-      "down": 3,
-      "toGo": 2,
-      "yardsToGoal": 55,
-      "action": 2,
-      "yards": 0,
-      "mix": [
-       0.464,
-       0.443,
-       0.093,
-       0.0,
-       0.0
-      ]
-     },
-     {
-      "down": 4,
-      "toGo": 2,
-      "yardsToGoal": 55,
-      "action": 4,
-      "yards": 0,
-      "opponentStart": 80,
       "mix": [
        0.177,
-       0.153,
-       0.039,
-       0.002,
-       0.63
+       0.782,
+       0.041,
+       0.0,
+       0.0
       ]
+     },
+     {
+      "down": 2,
+      "toGo": 5,
+      "yardsToGoal": 5,
+      "lead": -10,
+      "left": 210,
+      "half": 1,
+      "action": 1,
+      "yards": 0,
+      "mix": [
+       0.184,
+       0.803,
+       0.014,
+       0.0,
+       0.0
+      ],
+      "opponentStart": 99,
+      "turnover": "interception"
      }
     ]
    }
   },
   {
    "agent": {
-    "seed": 318,
+    "seed": 78,
     "result": "field goal",
-    "points": 3,
     "plays": [
      {
       "down": 1,
       "toGo": 10,
       "yardsToGoal": 75,
-      "action": 2,
-      "yards": 43,
-      "q": [
-       0.873,
-       0.905,
-       1.001,
-       -3.876,
-       -1.252
+      "lead": 0,
+      "left": 70,
+      "half": 1,
+      "action": 1,
+      "yards": 2,
+      "mix": [
+       0.244,
+       0.568,
+       0.188,
+       0.0,
+       0.0
       ],
+      "q": [
+       0.5841,
+       0.5882,
+       0.6344,
+       0.1854,
+       0.4419
+      ]
+     },
+     {
+      "down": 2,
+      "toGo": 8,
+      "yardsToGoal": 73,
+      "lead": 0,
+      "left": 45,
+      "half": 1,
+      "action": 2,
+      "yards": 45,
+      "mix": [
+       0.12,
+       0.681,
+       0.198,
+       0.0,
+       0.0
+      ],
+      "q": [
+       0.5507,
+       0.5535,
+       0.5903,
+       0.2079,
+       0.4806
+      ]
+     },
+     {
+      "down": 1,
+      "toGo": 10,
+      "yardsToGoal": 28,
+      "lead": 0,
+      "left": 35,
+      "half": 1,
+      "action": 1,
+      "yards": 23,
+      "mix": [
+       0.139,
+       0.393,
+       0.124,
+       0.345,
+       0.0
+      ],
+      "q": [
+       0.7736,
+       0.8203,
+       0.8371,
+       0.8733,
+       0.5048
+      ]
+     },
+     {
+      "down": 1,
+      "toGo": 5,
+      "yardsToGoal": 5,
+      "lead": 0,
+      "left": 20,
+      "half": 1,
+      "action": 3,
+      "yards": 0,
+      "mix": [
+       0.002,
+       0.002,
+       0.0,
+       0.997,
+       0.0
+      ],
+      "q": [
+       0.7813,
+       0.8357,
+       0.7497,
+       0.967,
+       0.4708
+      ],
+      "good": true
+     }
+    ]
+   },
+   "blind": {
+    "seed": 78,
+    "result": "time ran out",
+    "plays": [
+     {
+      "down": 1,
+      "toGo": 10,
+      "yardsToGoal": 75,
+      "lead": 0,
+      "left": 70,
+      "half": 1,
+      "action": 0,
+      "yards": 2,
       "mix": [
        0.456,
        0.419,
@@ -696,229 +486,111 @@
       ]
      },
      {
-      "down": 1,
-      "toGo": 10,
-      "yardsToGoal": 32,
-      "action": 1,
-      "yards": -2,
-      "q": [
-       3.195,
-       3.221,
-       3.274,
-       0.979,
-       -0.46
-      ],
-      "mix": [
-       0.515,
-       0.361,
-       0.124,
-       0.0,
-       0.0
-      ]
-     },
-     {
       "down": 2,
-      "toGo": 12,
-      "yardsToGoal": 34,
+      "toGo": 8,
+      "yardsToGoal": 73,
+      "lead": 0,
+      "left": 30,
+      "half": 1,
       "action": 2,
-      "yards": 0,
-      "q": [
-       2.344,
-       2.385,
-       2.428,
-       0.722,
-       -0.406
-      ],
+      "yards": 45,
       "mix": [
-       0.222,
-       0.628,
-       0.15,
+       0.281,
+       0.584,
+       0.135,
        0.0,
        0.0
       ]
      },
-     {
-      "down": 3,
-      "toGo": 12,
-      "yardsToGoal": 34,
-      "action": 1,
-      "yards": 0,
-      "q": [
-       1.611,
-       1.581,
-       1.653,
-       0.722,
-       -0.402
-      ],
-      "mix": [
-       0.057,
-       0.694,
-       0.248,
-       0.0,
-       0.0
-      ]
-     },
-     {
-      "down": 4,
-      "toGo": 12,
-      "yardsToGoal": 34,
-      "action": 3,
-      "yards": 0,
-      "good": true,
-      "q": [
-       -0.004,
-       -0.021,
-       -0.035,
-       0.791,
-       -0.367
-      ],
-      "mix": [
-       0.0,
-       0.007,
-       0.005,
-       0.982,
-       0.006
-      ]
-     }
-    ]
-   },
-   "original": {
-    "seed": 318,
-    "result": "turnover on downs",
-    "points": 0,
-    "plays": [
      {
       "down": 1,
       "toGo": 10,
-      "yardsToGoal": 75,
+      "yardsToGoal": 28,
+      "lead": 0,
+      "left": 20,
+      "half": 1,
       "action": 0,
-      "yards": 9,
-      "q": [
-       6.275,
-       6.101,
-       6.178,
-       0.136,
-       -0.476
-      ]
-     },
-     {
-      "down": 2,
-      "toGo": 1,
-      "yardsToGoal": 66,
-      "action": 0,
-      "yards": -1,
-      "q": [
-       6.909,
-       6.597,
-       6.604,
-       -0.032,
-       -0.542
-      ]
-     },
-     {
-      "down": 3,
-      "toGo": 2,
-      "yardsToGoal": 67,
-      "action": 0,
-      "yards": 0,
-      "q": [
-       6.673,
-       6.354,
-       6.35,
-       -0.032,
-       -0.572
-      ]
-     },
-     {
-      "down": 4,
-      "toGo": 2,
-      "yardsToGoal": 67,
-      "action": 0,
-      "yards": 0,
-      "q": [
-       6.525,
-       6.185,
-       6.163,
-       -0.044,
-       -0.594
+      "yards": 17,
+      "mix": [
+       0.523,
+       0.353,
+       0.123,
+       0.0,
+       0.0
       ]
      }
     ]
    },
    "coaches": {
-    "seed": 318,
-    "result": "field goal",
-    "points": 3,
+    "seed": 78,
+    "result": "touchdown",
     "plays": [
      {
       "down": 1,
       "toGo": 10,
       "yardsToGoal": 75,
-      "action": 2,
-      "yards": 43,
-      "mix": [
-       0.499,
-       0.412,
-       0.089,
-       0.0,
-       0.0
-      ]
-     },
-     {
-      "down": 1,
-      "toGo": 10,
-      "yardsToGoal": 32,
+      "lead": 0,
+      "left": 70,
+      "half": 1,
       "action": 1,
-      "yards": -2,
+      "yards": 2,
       "mix": [
-       0.547,
-       0.352,
-       0.101,
+       0.285,
+       0.58,
+       0.135,
        0.0,
        0.0
       ]
      },
      {
       "down": 2,
-      "toGo": 12,
-      "yardsToGoal": 34,
+      "toGo": 8,
+      "yardsToGoal": 73,
+      "lead": 0,
+      "left": 45,
+      "half": 1,
       "action": 2,
-      "yards": 0,
+      "yards": 45,
       "mix": [
-       0.252,
-       0.62,
-       0.128,
+       0.133,
+       0.693,
+       0.173,
        0.0,
        0.0
       ]
      },
      {
-      "down": 3,
-      "toGo": 12,
-      "yardsToGoal": 34,
-      "action": 1,
-      "yards": 0,
+      "down": 1,
+      "toGo": 10,
+      "yardsToGoal": 28,
+      "lead": 0,
+      "left": 35,
+      "half": 1,
+      "action": 0,
+      "yards": 17,
       "mix": [
-       0.055,
-       0.737,
-       0.207,
-       0.001,
+       0.567,
+       0.307,
+       0.105,
+       0.021,
        0.0
       ]
      },
      {
-      "down": 4,
-      "toGo": 12,
-      "yardsToGoal": 34,
-      "action": 3,
-      "yards": 0,
-      "good": true,
+      "down": 1,
+      "toGo": 10,
+      "yardsToGoal": 11,
+      "lead": 0,
+      "left": 10,
+      "half": 1,
+      "action": 1,
+      "yards": 11,
       "mix": [
-       0.002,
-       0.076,
-       0.052,
-       0.686,
-       0.185
+       0.773,
+       0.121,
+       0.011,
+       0.095,
+       0.0
       ]
      }
     ]
@@ -926,48 +598,220 @@
   },
   {
    "agent": {
-    "seed": 484,
-    "result": "interception",
-    "points": 0,
+    "seed": 59,
+    "result": "touchdown",
     "plays": [
      {
       "down": 1,
       "toGo": 10,
-      "yardsToGoal": 75,
-      "action": 0,
-      "yards": -2,
-      "q": [
-       0.873,
-       0.905,
-       1.001,
-       -3.876,
-       -1.252
-      ],
+      "yardsToGoal": 70,
+      "lead": -4,
+      "left": 120,
+      "half": 1,
+      "action": 1,
+      "yards": 19,
       "mix": [
-       0.456,
-       0.419,
-       0.125,
+       0.016,
+       0.708,
+       0.276,
        0.0,
        0.0
+      ],
+      "q": [
+       0.2576,
+       0.2897,
+       0.3392,
+       0.0132,
+       0.0398
+      ]
+     },
+     {
+      "down": 1,
+      "toGo": 10,
+      "yardsToGoal": 51,
+      "lead": -4,
+      "left": 105,
+      "half": 1,
+      "action": 2,
+      "yards": 0,
+      "mix": [
+       0.023,
+       0.709,
+       0.268,
+       0.0,
+       0.0
+      ],
+      "q": [
+       0.3455,
+       0.3761,
+       0.4234,
+       0.0244,
+       0.0343
       ]
      },
      {
       "down": 2,
-      "toGo": 12,
-      "yardsToGoal": 77,
-      "action": 2,
-      "yards": 26,
-      "q": [
-       0.077,
-       0.143,
-       0.23,
-       -4.025,
-       -1.358
-      ],
+      "toGo": 10,
+      "yardsToGoal": 51,
+      "lead": -4,
+      "left": 100,
+      "half": 1,
+      "action": 1,
+      "yards": 13,
       "mix": [
-       0.204,
-       0.647,
-       0.149,
+       0.006,
+       0.723,
+       0.27,
+       0.0,
+       0.0
+      ],
+      "q": [
+       0.2775,
+       0.315,
+       0.36,
+       0.0194,
+       0.0286
+      ]
+     },
+     {
+      "down": 1,
+      "toGo": 10,
+      "yardsToGoal": 38,
+      "lead": -4,
+      "left": 80,
+      "half": 1,
+      "action": 1,
+      "yards": 0,
+      "mix": [
+       0.016,
+       0.68,
+       0.304,
+       0.0,
+       0.0
+      ],
+      "q": [
+       0.3784,
+       0.4179,
+       0.4755,
+       0.0328,
+       0.0148
+      ]
+     },
+     {
+      "down": 2,
+      "toGo": 10,
+      "yardsToGoal": 38,
+      "lead": -4,
+      "left": 75,
+      "half": 1,
+      "action": 1,
+      "yards": 3,
+      "mix": [
+       0.004,
+       0.684,
+       0.312,
+       0.0,
+       0.0
+      ],
+      "q": [
+       0.2985,
+       0.3461,
+       0.4006,
+       0.0252,
+       0.0114
+      ]
+     },
+     {
+      "down": 3,
+      "toGo": 7,
+      "yardsToGoal": 35,
+      "lead": -4,
+      "left": 55,
+      "half": 1,
+      "action": 1,
+      "yards": 12,
+      "mix": [
+       0.005,
+       0.648,
+       0.347,
+       0.0,
+       0.0
+      ],
+      "q": [
+       0.2091,
+       0.2548,
+       0.3142,
+       0.0174,
+       0.0039
+      ]
+     },
+     {
+      "down": 1,
+      "toGo": 10,
+      "yardsToGoal": 23,
+      "lead": -4,
+      "left": 35,
+      "half": 1,
+      "action": 1,
+      "yards": 0,
+      "mix": [
+       0.001,
+       0.383,
+       0.616,
+       0.0,
+       0.0
+      ],
+      "q": [
+       0.2049,
+       0.3049,
+       0.4728,
+       0.019,
+       0.0013
+      ]
+     },
+     {
+      "down": 2,
+      "toGo": 10,
+      "yardsToGoal": 23,
+      "lead": -4,
+      "left": 30,
+      "half": 1,
+      "action": 2,
+      "yards": 23,
+      "mix": [
+       0.001,
+       0.412,
+       0.587,
+       0.0,
+       0.0
+      ],
+      "q": [
+       0.1387,
+       0.2271,
+       0.3724,
+       0.0143,
+       0.0008
+      ]
+     }
+    ]
+   },
+   "blind": {
+    "seed": 59,
+    "result": "turnover on downs",
+    "plays": [
+     {
+      "down": 1,
+      "toGo": 10,
+      "yardsToGoal": 70,
+      "lead": -4,
+      "left": 120,
+      "half": 1,
+      "action": 1,
+      "yards": 19,
+      "mix": [
+       0.445,
+       0.428,
+       0.127,
        0.0,
        0.0
       ]
@@ -976,17 +820,11 @@
       "down": 1,
       "toGo": 10,
       "yardsToGoal": 51,
-      "action": 2,
+      "lead": -4,
+      "left": 105,
+      "half": 1,
+      "action": 1,
       "yards": 0,
-      "opponentStart": 49,
-      "turnover": "interception",
-      "q": [
-       2.108,
-       2.149,
-       2.202,
-       -1.941,
-       -0.329
-      ],
       "mix": [
        0.454,
        0.416,
@@ -994,129 +832,77 @@
        0.0,
        0.0
       ]
-     }
-    ]
-   },
-   "original": {
-    "seed": 484,
-    "result": "touchdown",
-    "points": 7,
-    "plays": [
-     {
-      "down": 1,
-      "toGo": 10,
-      "yardsToGoal": 75,
-      "action": 0,
-      "yards": -2,
-      "q": [
-       6.275,
-       6.101,
-       6.178,
-       0.136,
-       -0.476
-      ]
-     },
-     {
-      "down": 2,
-      "toGo": 12,
-      "yardsToGoal": 77,
-      "action": 0,
-      "yards": 7,
-      "q": [
-       6.15,
-       5.957,
-       6.002,
-       0.141,
-       -0.499
-      ]
-     },
-     {
-      "down": 3,
-      "toGo": 5,
-      "yardsToGoal": 70,
-      "action": 0,
-      "yards": 58,
-      "q": [
-       6.412,
-       6.133,
-       6.148,
-       0.005,
-       -0.59
-      ]
-     },
-     {
-      "down": 1,
-      "toGo": 10,
-      "yardsToGoal": 12,
-      "action": 2,
-      "yards": 0,
-      "q": [
-       7.168,
-       7.067,
-       7.227,
-       3.417,
-       -0.416
-      ]
      },
      {
       "down": 2,
       "toGo": 10,
-      "yardsToGoal": 12,
-      "action": 2,
-      "yards": 0,
-      "q": [
-       7.086,
-       6.927,
-       7.109,
-       3.386,
-       -0.419
-      ]
-     },
-     {
-      "down": 3,
-      "toGo": 10,
-      "yardsToGoal": 12,
+      "yardsToGoal": 51,
+      "lead": -4,
+      "left": 100,
+      "half": 1,
       "action": 0,
-      "yards": 12,
-      "q": [
-       7.003,
-       6.788,
-       6.99,
-       3.355,
-       -0.422
-      ]
-     }
-    ]
-   },
-   "coaches": {
-    "seed": 484,
-    "result": "touchdown",
-    "points": 7,
-    "plays": [
-     {
-      "down": 1,
-      "toGo": 10,
-      "yardsToGoal": 75,
-      "action": 0,
-      "yards": -2,
+      "yards": 9,
       "mix": [
-       0.499,
-       0.412,
-       0.089,
+       0.225,
+       0.632,
+       0.144,
        0.0,
        0.0
       ]
      },
      {
-      "down": 2,
-      "toGo": 12,
-      "yardsToGoal": 77,
-      "action": 2,
-      "yards": 26,
+      "down": 3,
+      "toGo": 1,
+      "yardsToGoal": 42,
+      "lead": -4,
+      "left": 65,
+      "half": 1,
+      "action": 0,
+      "yards": -1,
       "mix": [
-       0.25,
-       0.64,
-       0.11,
+       0.743,
+       0.209,
+       0.047,
+       0.0,
+       0.0
+      ]
+     },
+     {
+      "down": 4,
+      "toGo": 2,
+      "yardsToGoal": 43,
+      "lead": -4,
+      "left": 35,
+      "half": 1,
+      "action": 0,
+      "yards": 1,
+      "mix": [
+       0.396,
+       0.571,
+       0.031,
+       0.0,
+       0.002
+      ]
+     }
+    ]
+   },
+   "coaches": {
+    "seed": 59,
+    "result": "missed field goal",
+    "plays": [
+     {
+      "down": 1,
+      "toGo": 10,
+      "yardsToGoal": 70,
+      "lead": -4,
+      "left": 120,
+      "half": 1,
+      "action": 1,
+      "yards": 19,
+      "mix": [
+       0.07,
+       0.739,
+       0.191,
        0.0,
        0.0
       ]
@@ -1125,15 +911,420 @@
       "down": 1,
       "toGo": 10,
       "yardsToGoal": 51,
-      "action": 1,
-      "yards": 51,
+      "lead": -4,
+      "left": 105,
+      "half": 1,
+      "action": 2,
+      "yards": 0,
       "mix": [
-       0.498,
-       0.398,
-       0.104,
+       0.081,
+       0.714,
+       0.204,
        0.0,
        0.0
       ]
+     },
+     {
+      "down": 2,
+      "toGo": 10,
+      "yardsToGoal": 51,
+      "lead": -4,
+      "left": 100,
+      "half": 1,
+      "action": 1,
+      "yards": 13,
+      "mix": [
+       0.031,
+       0.753,
+       0.216,
+       0.0,
+       0.0
+      ]
+     },
+     {
+      "down": 1,
+      "toGo": 10,
+      "yardsToGoal": 38,
+      "lead": -4,
+      "left": 80,
+      "half": 1,
+      "action": 1,
+      "yards": 0,
+      "mix": [
+       0.074,
+       0.699,
+       0.227,
+       0.0,
+       0.0
+      ]
+     },
+     {
+      "down": 2,
+      "toGo": 10,
+      "yardsToGoal": 38,
+      "lead": -4,
+      "left": 75,
+      "half": 1,
+      "action": 1,
+      "yards": 3,
+      "mix": [
+       0.027,
+       0.721,
+       0.252,
+       0.0,
+       0.0
+      ]
+     },
+     {
+      "down": 3,
+      "toGo": 7,
+      "yardsToGoal": 35,
+      "lead": -4,
+      "left": 55,
+      "half": 1,
+      "action": 1,
+      "yards": 12,
+      "mix": [
+       0.033,
+       0.686,
+       0.281,
+       0.0,
+       0.0
+      ]
+     },
+     {
+      "down": 1,
+      "toGo": 10,
+      "yardsToGoal": 23,
+      "lead": -4,
+      "left": 35,
+      "half": 1,
+      "action": 0,
+      "yards": -1,
+      "mix": [
+       0.047,
+       0.625,
+       0.317,
+       0.011,
+       0.0
+      ]
+     },
+     {
+      "down": 2,
+      "toGo": 11,
+      "yardsToGoal": 24,
+      "lead": -4,
+      "left": 30,
+      "half": 1,
+      "action": 3,
+      "yards": 0,
+      "mix": [
+       0.013,
+       0.568,
+       0.384,
+       0.035,
+       0.0
+      ],
+      "good": false
+     }
+    ]
+   }
+  },
+  {
+   "agent": {
+    "seed": 84,
+    "result": "field goal",
+    "plays": [
+     {
+      "down": 4,
+      "toGo": 1,
+      "yardsToGoal": 60,
+      "lead": 0,
+      "left": 900,
+      "half": 0,
+      "action": 0,
+      "yards": 2,
+      "mix": [
+       0.84,
+       0.137,
+       0.002,
+       0.0,
+       0.021
+      ],
+      "q": [
+       0.564,
+       0.5656,
+       0.543,
+       0.4381,
+       0.5289
+      ]
+     },
+     {
+      "down": 1,
+      "toGo": 10,
+      "yardsToGoal": 58,
+      "lead": 0,
+      "left": 865,
+      "half": 0,
+      "action": 2,
+      "yards": 20,
+      "mix": [
+       0.462,
+       0.423,
+       0.116,
+       0.0,
+       0.0
+      ],
+      "q": [
+       0.6017,
+       0.6043,
+       0.6101,
+       0.4511,
+       0.5355
+      ]
+     },
+     {
+      "down": 1,
+      "toGo": 10,
+      "yardsToGoal": 38,
+      "lead": 0,
+      "left": 825,
+      "half": 0,
+      "action": 1,
+      "yards": 13,
+      "mix": [
+       0.515,
+       0.377,
+       0.108,
+       0.0,
+       0.0
+      ],
+      "q": [
+       0.6352,
+       0.6372,
+       0.6404,
+       0.555,
+       0.5431
+      ]
+     },
+     {
+      "down": 1,
+      "toGo": 10,
+      "yardsToGoal": 25,
+      "lead": 0,
+      "left": 790,
+      "half": 0,
+      "action": 1,
+      "yards": 16,
+      "mix": [
+       0.546,
+       0.348,
+       0.106,
+       0.0,
+       0.0
+      ],
+      "q": [
+       0.658,
+       0.6605,
+       0.6647,
+       0.6025,
+       0.5326
+      ]
+     },
+     {
+      "down": 1,
+      "toGo": 9,
+      "yardsToGoal": 9,
+      "lead": 0,
+      "left": 750,
+      "half": 0,
+      "action": 0,
+      "yards": 1,
+      "mix": [
+       0.622,
+       0.377,
+       0.001,
+       0.0,
+       0.0
+      ],
+      "q": [
+       0.6778,
+       0.6791,
+       0.6561,
+       0.6113,
+       0.5334
+      ]
+     },
+     {
+      "down": 2,
+      "toGo": 8,
+      "yardsToGoal": 8,
+      "lead": 0,
+      "left": 715,
+      "half": 0,
+      "action": 1,
+      "yards": -1,
+      "mix": [
+       0.38,
+       0.619,
+       0.001,
+       0.0,
+       0.0
+      ],
+      "q": [
+       0.6646,
+       0.6662,
+       0.6403,
+       0.6076,
+       0.5315
+      ]
+     },
+     {
+      "down": 3,
+      "toGo": 9,
+      "yardsToGoal": 9,
+      "lead": 0,
+      "left": 675,
+      "half": 0,
+      "action": 1,
+      "yards": 0,
+      "mix": [
+       0.061,
+       0.935,
+       0.004,
+       0.0,
+       0.0
+      ],
+      "q": [
+       0.6381,
+       0.6405,
+       0.618,
+       0.6069,
+       0.5355
+      ]
+     },
+     {
+      "down": 4,
+      "toGo": 9,
+      "yardsToGoal": 9,
+      "lead": 0,
+      "left": 670,
+      "half": 0,
+      "action": 3,
+      "yards": 0,
+      "mix": [
+       0.0,
+       0.001,
+       0.0,
+       0.999,
+       0.0
+      ],
+      "q": [
+       0.5889,
+       0.594,
+       0.5577,
+       0.6125,
+       0.5343
+      ],
+      "good": true
+     }
+    ]
+   },
+   "blind": {
+    "seed": 84,
+    "result": "touchdown",
+    "plays": [
+     {
+      "down": 4,
+      "toGo": 1,
+      "yardsToGoal": 60,
+      "lead": 0,
+      "left": 900,
+      "half": 0,
+      "action": 0,
+      "yards": 2,
+      "mix": [
+       0.734,
+       0.229,
+       0.011,
+       0.0,
+       0.025
+      ]
+     },
+     {
+      "down": 1,
+      "toGo": 10,
+      "yardsToGoal": 58,
+      "lead": 0,
+      "left": 865,
+      "half": 0,
+      "action": 2,
+      "yards": 20,
+      "mix": [
+       0.439,
+       0.43,
+       0.131,
+       0.0,
+       0.0
+      ]
+     },
+     {
+      "down": 1,
+      "toGo": 10,
+      "yardsToGoal": 38,
+      "lead": 0,
+      "left": 825,
+      "half": 0,
+      "action": 1,
+      "yards": 13,
+      "mix": [
+       0.498,
+       0.377,
+       0.125,
+       0.0,
+       0.0
+      ]
+     },
+     {
+      "down": 1,
+      "toGo": 10,
+      "yardsToGoal": 25,
+      "lead": 0,
+      "left": 790,
+      "half": 0,
+      "action": 2,
+      "yards": 25,
+      "mix": [
+       0.528,
+       0.349,
+       0.123,
+       0.0,
+       0.0
+      ]
+     }
+    ]
+   },
+   "coaches": {
+    "seed": 84,
+    "result": "punt",
+    "plays": [
+     {
+      "down": 4,
+      "toGo": 1,
+      "yardsToGoal": 60,
+      "lead": 0,
+      "left": 900,
+      "half": 0,
+      "action": 4,
+      "yards": 0,
+      "mix": [
+       0.4,
+       0.056,
+       0.011,
+       0.0,
+       0.532
+      ],
+      "opponentStart": 70
      }
     ]
    }

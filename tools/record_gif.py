@@ -13,7 +13,7 @@ import threading
 from playwright.sync_api import sync_playwright
 
 # Plays from the first drive: (index, starting second, camera).
-SHOTS = [(3, .2, "behind"), (6, 1.0, "behind")]
+SHOTS = [(0, 1.0, "behind"), (5, 1.0, "behind")]
 
 
 class Quiet(SimpleHTTPRequestHandler):

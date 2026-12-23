@@ -555,10 +555,16 @@ export function situation(play) {
   return { down: `${ORDINAL[play.down]} and ${goal ? 'goal' : play.toGo}`, where };
 }
 
+// Score and clock as a scoreboard would say them.
+export const standing = ({ lead }) => lead ? `${lead > 0 ? 'Up' : 'Down'} ${Math.abs(lead)}` : 'Tied';
+export function clock({ left, half }) {
+  const late = left <= 900, seconds = late ? left : left - 900;
+  return `Q${half * 2 + 1 + late} ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}
 export const RESULT = {
   touchdown: 'Touchdown', 'field goal': 'Field goal', 'missed field goal': 'Missed field goal', punt: 'Punt',
   'turnover on downs': 'Turnover on downs', interception: 'Interception', fumble: 'Fumble', safety: 'Safety',
-  'returned for a touchdown': 'Turnover returned for a score', 'punt returned for a touchdown': 'Punt returned for a score', 'play limit': 'Still driving',
+  'returned for a touchdown': 'Turnover returned for a score', 'punt returned for a touchdown': 'Punt returned for a score', 'time ran out': 'Time ran out', 'play limit': 'Still driving',
 };
 
 export function describe(play, isLast, result) {
