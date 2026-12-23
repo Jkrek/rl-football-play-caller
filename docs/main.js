@@ -230,6 +230,14 @@ async function start() {
   summary();
   const g = replay.gambles;
   $('gambles').textContent = `The first row is a gamble that paid off. Out of ${replay.summary.agent.drives.toLocaleString('en-US')} drives, the network went for it where coaches punted, after the same calls, ${g.drives} times. It scored on ${g.scored} of those and turned it over on downs on ${g.stopped}.`;
+  const rival = replay.defense, names = [['agent', 'This network'], ['first network', 'Trained without it'], ['coaches', 'NFL coaches']];
+  const lead = (name, k) => signed(rival[name][k] - rival.coaches[k]), widest = Math.max(...Object.values(rival).flat());
+  $('rivalText').textContent = `The first version of this network never faced a defense that adjusts. It beat coaches by ${lead('first network', 0)} points a drive, mostly on deep passes, and an adjusting defense cuts that to ${lead('first network', 1)}. This one trained against that defense and stays ${lead('agent', 1)} ahead.`;
+  $('rival').replaceChildren(...names.map(([key, label]) => {
+    const row = el('div', undefined, 'duo'); row.append(el('span', label));
+    rival[key].forEach((v, k) => { const bar = el('i', undefined, k ? 'tough' : ''); bar.style.width = `${v / widest * 100}%`; row.append(bar, el('b', signed(v))); });
+    return row;
+  }));
   maps = [[$('mapNetwork'), paintMap(brain, 'mix')], [$('mapCoaches'), paintMap(brain, 'coaches')]];
   for (const [canvas] of maps) canvas.onclick = e => {
     const box = canvas.getBoundingClientRect(), yardsToGoal = 99 - Math.floor((e.clientX - box.left) / box.width * 99);

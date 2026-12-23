@@ -110,7 +110,8 @@ a{color:#1b47b8;text-underline-offset:2px}
   .yours{grid-template-columns:1fr 1fr}.yours .set{grid-column:1/-1}.yours .set button{flex:1}
 }
 /* Used by tools/record_gif.py */
-.film .deck,.film .pickers,.film .intro,.film .maps-box,.film .record,.film .foot,.film .why{display:none}
+.film .deck,.film .pickers,.film .intro,.film .maps-box,.film .record,.film .rival,.film .foot,.film .why{display:none}
+.duo{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:3px 8px;align-items:center;margin:3px 0 11px;font-size:14px}.duo span{grid-column:1/-1;font-weight:600}.duo i{height:13px;border-radius:0 3px 3px 0;background:var(--bar)}.duo i.tough{background:var(--navy)}.duo b{text-align:right;font-weight:600}
 .film{grid-template-columns:minmax(0,1fr) 440px}
 .film .sheet{justify-content:center;padding:16px;overflow:hidden;gap:16px}
 .film h2{font-size:28px}.film .note{font-size:17px}
@@ -147,7 +148,7 @@ a{color:#1b47b8;text-underline-offset:2px}
 <aside class="sheet">
   <div class="intro">
     <h1>Punt, kick or go for it?</h1>
-    <p style="margin:8px 0 14px">This neural network learned to call plays over 12 million practice downs, in a simulator built from 135,271 NFL plays. See where it breaks with real coaches.</p>
+    <p style="margin:8px 0 14px">This neural network learned to call plays over 12 million practice downs, against a defense that adjusts to it. The simulator is built from 135,271 NFL plays. See where it breaks with real coaches.</p>
     <div class="tabs" id="mode" role="group" aria-label="Mode"></div>
   </div>
   <section>
@@ -169,7 +170,7 @@ a{color:#1b47b8;text-underline-offset:2px}
     </div>
     <p class="ends"><span>Own goal line</span><span>Opponent's</span></p>
     <p class="keys"><span><i style="background:#c93a22"></i>Go for it</span><span><i style="background:#ffdf3d"></i>Kick</span><span><i style="background:#9fb0cf"></i>Punt</span></p>
-    <p style="margin-top:9px">On 4th and 1, the network goes for it from every yard line. Coaches usually punt from their own 38 back. Click a map to try any spot yourself.</p>
+    <p style="margin-top:9px">On 4th and 1, the network goes for it from its own 10 onward. Coaches usually punt from their own 38 back. Click a map to try any spot yourself.</p>
   </section>
   <section class="pickers">
     <h2 style="margin-bottom:8px">Pick another drive</h2>
@@ -180,7 +181,14 @@ a{color:#1b47b8;text-underline-offset:2px}
     <h2 id="recordTitle"></h2>
     <div id="record"></div>
     <p class="keys" id="keys"></p>
-    <p class="note" style="margin-top:9px">Net points subtract what the other team can expect from where it takes over. The simulated defense never adjusts, so treat the network's lead as an upper bound.</p>
+    <p class="note" style="margin-top:9px">Net points subtract what the other team can expect from where it takes over. Here every defense lines up the way real ones usually do.</p>
+  </section>
+  <section class="rival">
+    <h2>What if the defense adjusts?</h2>
+    <p id="rivalText" style="margin:6px 0 10px"></p>
+    <div id="rival"></div>
+    <p class="keys"><span><i style="background:#c9d1df"></i>Usual defense</span><span><i style="background:#1f3568"></i>Defense that adjusts</span></p>
+    <p class="note" style="margin-top:9px">Net points per drive. This defense picks the looks that hurt each caller most, and any call used more than coaches use it loses value. How fast is the least certain number here.</p>
   </section>
   <p class="note foot">Calls, numbers and results come from a drive simulator fit to 2020–2023 NFL plays. It has no players of its own. In the recorded drives, the quarterback, receivers and coverage follow a movement model trained on NFL tracking data. Everything else, including downs you set up, is animated to match the result. <a href="https://github.com/Jkrek/rl-football-play-caller">See the code on GitHub</a>. Motion data: mocap.cs.cmu.edu, funded by NSF EIA-0196217.</p>
 </aside>

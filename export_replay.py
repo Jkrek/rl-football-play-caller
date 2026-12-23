@@ -19,7 +19,7 @@ from drive_sim.simulator import START
 # Hand-picked: a fourth down where coaches punt and the agent's gamble works, a touchdown the
 # others miss, a field goal, and a drive where the agent does worst of the three. The summary
 # covers every seed, and `gambles` counts how fourth downs like the first one usually end.
-SEEDS = [4660, 231, 318, 484]
+SEEDS = [4660, 6849, 318, 484]
 
 
 def policies():
@@ -84,12 +84,15 @@ if __name__ == "__main__":
     args = cli.parse_args()
     simulator, choices = saved.simulator(), policies()
     at = (START[0] - 1, START[1], START[2])
+    report = json.loads(Path("benchmarks/adjusting-defense.json").read_text())["policies"]
     tables = {"agent": saved.agent()[1], "original": original_q().argmax(-1), "coaches": saved.coaches()}
     replay = {
         "source": "nflverse play-by-play, 2020-2023", "start": START,
         "models": {f.name: hashlib.sha256(f.read_bytes()).hexdigest() for f in sorted(saved.MODELS.iterdir())},
         "summary": {n: summarize(simulator, p, float(simulator.evaluate(tables[n])[at]), args.drives) for n, p in choices.items()},
         "gambles": gambles(simulator, choices, args.drives),
+        # Exact values from drive_sim.adjust: with real defenses' usual looks, then once the defense adjusts.
+        "defense": {n: [round(report[n]["defense as usual"], 3), round(report[n]["defense adjusts"], 3)] for n in ("agent", "first network", "coaches")},
         "drives": [{n: record(simulator, p, seed) for n, p in choices.items()} for seed in SEEDS],
     }
     Path(args.out).write_text(json.dumps(replay, indent=1) + "\n")

@@ -3,6 +3,7 @@
 Training uses 2020-2023. The 2024 season is held out for evaluation.
 """
 from pathlib import Path
+import re
 from urllib.request import urlretrieve
 
 import numpy as np
@@ -18,7 +19,7 @@ TD_POINTS = 6.95  # touchdown plus an average conversion
 
 COLUMNS = ["game_id", "play_id", "posteam", "yardline_100", "down", "ydstogo", "play_type", "yards_gained",
            "pass_length", "sack", "qb_scramble", "interception", "fumble_lost", "touchdown", "td_team",
-           "field_goal_result", "kick_distance", "ep", "two_point_attempt", "half_seconds_remaining", "game_half"]
+           "field_goal_result", "kick_distance", "ep", "two_point_attempt", "half_seconds_remaining", "game_half", "shotgun", "epa"]
 
 
 def load(seasons, folder="data/nflverse"):
@@ -49,6 +50,34 @@ def load(seasons, folder="data/nflverse"):
     d["offense_td"] = (d.touchdown == 1) & (d.td_team == d.posteam)
     d["defense_td"] = (d.touchdown == 1) & (d.td_team != d.posteam)
     d["turnover"] = ((d.interception == 1) | (d.fumble_lost == 1)) & ~d.offense_td
+    return d.reset_index(drop=True)
+
+
+ALIGNMENTS = "https://github.com/nflverse/nflverse-data/releases/download/pbp_participation/pbp_participation_{}.csv"
+ONE_DEEP, TWO_DEEP = ["COVER_0", "COVER_1", "COVER_3"], ["COVER_2", "COVER_4", "COVER_6", "COVER_9", "2_MAN", "PREVENT"]
+
+
+def add_looks(d, folder="data/nflverse"):
+    """Add how each defense lined up. Returns only run and pass plays with a box count.
+
+    `box` is 0, 1 or 2 for fewer, as many or more defenders in the box than usual against
+    that formation and personnel. `deep` is 0 for one deep safety or none, 1 for two, and
+    -1 where nobody charted the coverage, which is every run and some passes.
+    """
+    frames = []
+    for season in sorted(d.season.unique()):
+        path = Path(folder) / f"participation_{season}.csv"
+        if not path.exists():
+            urlretrieve(ALIGNMENTS.format(season), path)
+        frames.append(pd.read_csv(path, low_memory=False, usecols=["nflverse_game_id", "play_id", "offense_personnel", "defenders_in_box", "defense_coverage_type"])
+                      .rename(columns={"nflverse_game_id": "game_id"}))
+    d = d.merge(pd.concat(frames), on=["game_id", "play_id"], how="left")
+    d = d[d.call.isin([RUN, SHORT, DEEP, NO_THROW]) & d.defenders_in_box.between(3, 11) & d.offense_personnel.notna()].copy()
+    backs_and_ends = lambda text: sum(int(n) for n in re.findall(r"(\d+) (?:RB|FB|TE)\b", text))
+    d["big"] = d.offense_personnel.map(backs_and_ends).clip(1, 4)
+    usual = d.groupby(["season", "shotgun", "big"]).defenders_in_box.transform("median")
+    d["box"] = (np.sign(d.defenders_in_box - usual) + 1).astype(int)
+    d["deep"] = np.select([d.defense_coverage_type.isin(ONE_DEEP), d.defense_coverage_type.isin(TWO_DEEP)], [0, 1], default=-1)
     return d.reset_index(drop=True)
 
 

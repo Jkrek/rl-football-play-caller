@@ -33,6 +33,6 @@ test('drives played in the browser end like drives in the Python simulator', () 
 
 test('what the page says about fourth down holds', () => {
   const pick = (who, toGo, yardsToGoal) => favorite(choices(brain.decide({ down: 4, toGo, yardsToGoal })[who]));
-  for (let y = 1; y < 100; y++) assert.equal(pick('mix', 1, y), 0, `the network should go for it on 4th and 1 from ${y}`);
+  for (let y = 1; y <= 90; y++) assert.equal(pick('mix', 1, y), 0, `the network should go for it on 4th and 1 from ${y}`);
   for (let y = 62; y < 100; y++) assert.equal(pick('coaches', 1, y), 2, `coaches should punt on 4th and 1 from ${y}`);
 });

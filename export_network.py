@@ -32,7 +32,7 @@ def main():
     punts = [parts["punts"][a:b] for a, b in zip(edges[:-1], edges[1:])]
     out = {
         "penalty": PENALTY, "lowestGain": LOW,
-        "agent": pack("agent.pt"), "coaches": pack("coaches.pt"), "outcomes": pack("outcomes.pt"),
+        "agent": pack("agent-adjusted.pt"), "coaches": pack("coaches.pt"), "outcomes": pack("outcomes.pt"),
         "kick": parts["kick"].round(4).tolist(),
         # Per call: how far the ball moved, whether it was returned for a score, whether it was a fumble.
         "turnovers": [parts[f"change{c}"].astype(int).tolist() for c in range(3)],
