@@ -1,0 +1,145 @@
+{
+ "metric": "net expected points per drive from 1st and 10 at the own 25",
+ "train_seasons": [
+  2020,
+  2021,
+  2022,
+  2023
+ ],
+ "held_out_season": [
+  2024
+ ],
+ "wear": {
+  "Run": {
+   "rate": 0.22396719006458576,
+   "error": 0.09043878859176635,
+   "plays": 45243
+  },
+  "Short pass": {
+   "rate": 0.16711341489645654,
+   "error": 0.11566161564315433,
+   "plays": 47544
+  },
+  "Deep pass": {
+   "rate": 1.4967159393343579,
+   "error": 0.7461071296061671,
+   "plays": 10006
+  }
+ },
+ "wear_unit": "points lost per call for each unit of share above coaches",
+ "window_games": 4,
+ "look_model_2024_loss": {
+  "run": 2.801323413848877,
+  "short": 2.9848976135253906,
+  "deep": 2.655573844909668,
+  "deep or short": 0.44587254524230957
+ },
+ "without_looks_2024_loss": {
+  "run": 2.8020918369293213,
+  "short": 2.987436294555664,
+  "deep": 2.65842342376709,
+  "deep or short": 0.44743436574935913
+ },
+ "penalty": 0.3,
+ "caution": 0.03,
+ "seeds": [
+  0.949661628481691,
+  0.9506416483142804,
+  0.9513622413272195
+ ],
+ "shipped_seed": 2,
+ "policies": {
+  "agent": {
+   "defense as usual": 1.0188395212468513,
+   "defense adjusts": 0.9513622413272195,
+   "2024, as usual": 1.1183060569378993,
+   "2024, adjusts": 1.031626277933833,
+   "edge over coaches, 2024, 90%": [
+    0.088,
+    0.131
+   ]
+  },
+  "coaches": {
+   "defense as usual": 0.856434393467455,
+   "defense adjusts": 0.829982568343245,
+   "2024, as usual": 0.9590463114458472,
+   "2024, adjusts": 0.9181222744837824
+  },
+  "first network": {
+   "defense as usual": 1.1824575192714202,
+   "defense adjusts": 0.8759673515737962,
+   "2024, as usual": 1.2513590081511108,
+   "2024, adjusts": 0.926854244520074,
+   "edge over coaches, 2024, 90%": [
+    -0.225,
+    0.157
+   ]
+  },
+  "coaches, first network on 4th down": {
+   "defense as usual": 0.9631200502860511,
+   "defense adjusts": 0.9289946307093486,
+   "2024, as usual": 1.0741622903018049,
+   "2024, adjusts": 1.0208887947423324,
+   "edge over coaches, 2024, 90%": [
+    0.083,
+    0.108
+   ]
+  },
+  "coaches, first network on downs 1-3": {
+   "defense as usual": 1.084867217837391,
+   "defense adjusts": 0.7903736405960474,
+   "2024, as usual": 1.1473629603531288,
+   "2024, adjusts": 0.8399794174790018
+  },
+  "situational rule": {
+   "defense as usual": 0.7002195230449358,
+   "defense adjusts": -0.026888847293517745,
+   "2024, as usual": 0.9013230952534186,
+   "2024, adjusts": 0.1340609554839699
+  },
+  "original agent": {
+   "defense as usual": 0.7263545815794157,
+   "defense adjusts": -2.864835412091874,
+   "2024, as usual": 0.40096972020172195,
+   "2024, adjusts": -2.909228700711472
+  },
+  "exact best": {
+   "defense as usual": 1.0180927884522413,
+   "defense adjusts": 0.9557309161290661,
+   "2024, as usual": 1.1147900510846473,
+   "2024, adjusts": 1.0337965557488291
+  }
+ },
+ "edge_by_wear_multiple": {
+  "0": {
+   "agent": 0.1615202054408319,
+   "first network": 0.3260132189813726,
+   "coaches, first network on 4th down": 0.10300237425499748
+  },
+  "0.5": {
+   "agent": 0.14145079077939482,
+   "first network": 0.1860861753189712,
+   "coaches, first network on 4th down": 0.10100744974236764
+  },
+  "1": {
+   "agent": 0.12137967298397445,
+   "first network": 0.04598478323055122,
+   "coaches, first network on 4th down": 0.0990120623661036
+  },
+  "1.5": {
+   "agent": 0.1013069238125811,
+   "first network": -0.09429510124378526,
+   "coaches, first network on 4th down": 0.09701625522714985
+  },
+  "2": {
+   "agent": 0.08123236192099303,
+   "first network": -0.2347569543390241,
+   "coaches, first network on 4th down": 0.09502010726462151
+  },
+  "3": {
+   "agent": 0.041078268108618254,
+   "first network": -0.5162362792030303,
+   "coaches, first network on 4th down": 0.09102645857604941
+  }
+ }
+}

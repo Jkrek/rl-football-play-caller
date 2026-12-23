@@ -5,6 +5,7 @@ import unittest
 import numpy as np
 
 from drive_sim import saved
+from drive_sim.agent import CAUTION
 from drive_sim.data import DEEP, FIELD_GOAL, PUNT, RUN, SHORT
 from drive_sim.outcomes import GAINS, LOW, TURNOVER
 from drive_sim.simulator import SHAPE, START, TO_GO, TO_GOAL
@@ -18,7 +19,7 @@ class SimulatorTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.sim, cls.coaches = saved.simulator(), saved.coaches()
-        cls.q, cls.policy = saved.agent()
+        cls.q, cls.policy = saved.agent("agent.pt")
 
     def test_outcomes_are_probabilities(self):
         np.testing.assert_allclose(self.sim.p.sum(-1), 1, atol=1e-5)
@@ -62,6 +63,37 @@ class SimulatorTests(unittest.TestCase):
         self.assertEqual(self.policy[3, 9, 20].argmax(), FIELD_GOAL)
         self.assertEqual(self.policy[3, 10, 80].argmax(), PUNT)
         self.assertEqual(self.policy[3, 1, 45].argmax(), RUN)
+
+
+class DefenseTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.contest, cls.coaches = saved.contest(), saved.coaches()
+        cls.first, cls.wary = saved.agent("agent.pt")[1], saved.agent()[1]
+        cls.report = json.loads(Path("benchmarks/adjusting-defense.json").read_text())["policies"]
+        cls.adjusted = {n: cls.contest.evaluate(p, cls.contest.counter(p, CAUTION))[AT] for n, p in
+                        (("coaches", cls.coaches), ("first network", cls.first), ("agent", cls.wary))}
+
+    def test_usual_looks_give_back_the_plain_simulator(self):
+        for policy in (self.coaches,):
+            self.assertAlmostEqual(self.contest.evaluate(policy, self.contest.real)[AT], self.contest.sim.evaluate(policy)[AT], delta=.003)
+
+    def test_adjusting_never_helps_the_offense(self):
+        for policy in (self.coaches, self.first, self.wary):
+            usual = self.contest.evaluate(policy, self.contest.real)[AT]
+            self.assertLess(self.contest.evaluate(policy, self.contest.counter(policy, CAUTION))[AT], usual)
+
+    def test_results_match_the_report(self):
+        for name, value in self.adjusted.items():
+            self.assertAlmostEqual(value, self.report[name]["defense adjusts"], places=3)
+
+    def test_the_network_that_faced_this_defense_does_best(self):
+        self.assertGreater(self.adjusted["agent"], self.adjusted["first network"] + .04)
+        self.assertGreater(self.adjusted["agent"], self.adjusted["coaches"] + .08)
+        self.assertGreater(self.adjusted["agent"], self.report["exact best"]["defense adjusts"] - .02)
+
+    def test_it_learned_to_throw_deep_less(self):
+        self.assertLess(self.wary[AT][DEEP], self.first[AT][DEEP] - .05)
 
 
 class ReplayTests(unittest.TestCase):

@@ -6,6 +6,8 @@ import torch
 from torch import nn
 
 from .agent import PENALTY, q_network
+from .defense import Contest, look_network
+from .looks import LookModel
 from .outcomes import OutcomeModel, coach_network
 from .simulator import SHAPE, DriveSimulator, near_policy, table
 
@@ -26,7 +28,14 @@ def coaches():
     return torch.tensor(table(_load(coach_network(), "coaches.pt"))).softmax(-1).numpy()
 
 
-def agent():
-    """Q table and call probabilities of the shipped agent."""
-    q = table(_load(q_network(), "agent.pt"))
+def agent(name="agent-adjusted.pt"):
+    """Q table and call probabilities of the shipped agent, or of `agent.pt`, which learned
+    against defenses that never adjust."""
+    q = table(_load(q_network(), name))
     return q, near_policy(q.reshape(-1, 5), np.log(coaches().reshape(-1, 5) + 1e-9), PENALTY).reshape(*SHAPE, 5)
+
+
+def contest():
+    """The simulator with the adjusting defense."""
+    with np.load(MODELS / "film.npz") as parts:
+        return Contest(simulator(), _load(LookModel(), "looks.pt"), _load(look_network(), "real-looks.pt"), coaches(), parts["rate"])
