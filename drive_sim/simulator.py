@@ -208,42 +208,49 @@ class DriveSimulator:
             reward[i] = self._change_value(*s[rng.integers(len(s))][None].T)[0]
         return following, reward, done
 
+    def step(self, spot, call, rng):
+        """Play one down. `result` is how it ended the drive, or None with the `next` spot."""
+        down, to_go, to_goal = spot
+        play = {"yards": 0, "points": 0, "result": None}
+        if call == FIELD_GOAL:
+            good = play["good"] = bool(rng.random() < self.make_kick[to_goal])
+            play["points"], play["result"] = (3, "field goal") if good else (0, "missed field goal")
+            return play
+        if call == PUNT:
+            start_at, scored = self._punts[to_goal][rng.integers(len(self._punts[to_goal]))]
+            play["opponentStart"], play["result"] = int(start_at), "punt returned for a touchdown" if scored else "punt"
+            return play
+        s = self.index(down, to_go, to_goal)
+        g = min(int((np.cumsum(self.p[s, call]) < rng.random()).sum()), TURNOVER)
+        if g == TURNOVER:
+            starts, scored = self.turnover_starts(call, to_goal)
+            j = rng.integers(len(starts))
+            play["opponentStart"] = int(starts[j])
+            play["turnover"] = "fumble" if self._changes[call][j, 2] else "interception"
+            play["result"] = "returned for a touchdown" if scored[j] else play["turnover"]
+            return play
+        play["yards"] = int(min(GAINS[g], to_goal))
+        if self.touchdown[s, g]:
+            play["points"], play["result"] = 7, "touchdown"
+        elif self.safety[s, g]:
+            play["result"] = "safety"
+        elif self.on_downs[s, g]:
+            play["result"] = "turnover on downs"
+        else:
+            following = int(self.next[s, g])
+            play["next"] = following // (TO_GO * TO_GOAL) + 1, following // TO_GOAL % TO_GO, following % TO_GOAL
+        return play
+
     def drive(self, choose, rng, start=START, limit=40):
         """Play one drive and describe every play. `choose` maps (down, to_go, to_goal) to a call."""
-        down, to_go, to_goal = start
-        plays, points, result = [], 0, "play limit"
+        spot, plays = start, []
         for _ in range(limit):
-            call = int(choose(down, to_go, to_goal))
-            play = {"down": down, "toGo": to_go, "yardsToGoal": to_goal, "action": call, "yards": 0}
-            plays.append(play)
-            if call == FIELD_GOAL:
-                good = play["good"] = bool(rng.random() < self.make_kick[to_goal])
-                points, result = (3, "field goal") if good else (0, "missed field goal")
-                break
-            if call == PUNT:
-                start_at, scored = self._punts[to_goal][rng.integers(len(self._punts[to_goal]))]
-                play["opponentStart"], result = int(start_at), "punt returned for a touchdown" if scored else "punt"
-                break
-            s = self.index(down, to_go, to_goal)
-            g = min(int((np.cumsum(self.p[s, call]) < rng.random()).sum()), TURNOVER)
-            if g == TURNOVER:
-                starts, scored = self.turnover_starts(call, to_goal)
-                j = rng.integers(len(starts))
-                play["opponentStart"] = int(starts[j])
-                play["turnover"] = "fumble" if self._changes[call][j, 2] else "interception"
-                result = "returned for a touchdown" if scored[j] else play["turnover"]
-                break
-            play["yards"] = int(min(GAINS[g], to_goal))
-            if self.touchdown[s, g]:
-                points, result = 7, "touchdown"
-                break
-            if self.safety[s, g]:
-                result = "safety"
-                break
-            if self.on_downs[s, g]:
-                result = "turnover on downs"
-                break
-            following = self.next[s, g]
-            down, to_go, to_goal = following // (TO_GO * TO_GOAL) + 1, following // TO_GOAL % TO_GO, following % TO_GOAL
-            down, to_go, to_goal = int(down), int(to_go), int(to_goal)
-        return {"result": result, "points": points, "plays": plays}
+            call = int(choose(*spot))
+            play = self.step(spot, call, rng)
+            points, result = play.pop("points"), play.pop("result")
+            following = play.pop("next", None)
+            plays.append({"down": spot[0], "toGo": spot[1], "yardsToGoal": spot[2], "action": call, **play})
+            if result:
+                return {"result": result, "points": points, "plays": plays}
+            spot = following
+        return {"result": "play limit", "points": 0, "plays": plays}

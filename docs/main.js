@@ -1,6 +1,6 @@
 import { Brain, draw, favorite } from './network.js';
-import { drawChoice, drawMap, drawNetwork, explain, fitLabels, MAP_ROWS, paintMap, signed } from './panel.js';
-import { buildPlay, CALLS, describe, RESULT, situation, SNAP } from './plays.js';
+import { blankMap, drawChoice, drawMap, drawNetwork, explain, fitLabels, MAP_ROWS, odds, paintMaps } from './panel.js';
+import { buildPlay, CALLS, clock, describe, RESULT, situation, SNAP, standing } from './plays.js';
 import { loadModel } from './player.js';
 import { CAMERAS, Stage } from './scene.js';
 import { loadStadium } from './stadium.js';
@@ -9,16 +9,19 @@ const $ = id => document.getElementById(id);
 const el = (tag, text, cls) => { const n = document.createElement(tag); if (text !== undefined) n.textContent = text; if (cls) n.className = cls; return n; };
 const REVEAL = 1.15;                // seconds into the huddle when the call is marked
 const READY = 2.2;                  // the moment before the snap, shown while you set up a down
-const GAMBLE = 3;                   // where the page opens: 4th and 2, and coaches would punt
-const NAMES = { agent: 'New agent', original: 'First agent', coaches: 'NFL coaches' };
+const OPENING = 0;                  // the play the page opens on
+const NAMES = { agent: 'Network', blind: 'No score or clock', coaches: 'NFL coaches' };
 const DOWNS = ['1st', '2nd', '3rd', '4th'];
-const ENDS = [['td', 'Touchdown', ['touchdown']], ['fg', 'Field goal', ['field goal']], ['punt', 'Punt', ['punt', 'punt returned for a touchdown']], ['lost', 'Lost the ball', null]];
+// Stops on the clock slider, in seconds left in the game: finer as it runs out.
+const span = (from, to, step) => Array.from({ length: Math.floor((from - to) / step) + 1 }, (_, i) => from - i * step);
+const STOPS = [...span(3600, 2100, 300), 1920, 1860, 1830, ...span(1800, 900, 300), ...span(840, 300, 60), ...span(285, 120, 15), ...span(110, 10, 10), 5];
+const total = ({ left, half }) => left + 1800 * (1 - half), timeAt = seconds => ({ half: +(seconds <= 1800), left: seconds > 1800 ? seconds - 1800 : seconds });
 
 let motion = {};
 const state = { mode: 'watch', row: 0, policy: 'agent', index: 0, time: 0, playing: false, speed: 1, plays: [], marked: null };
 // "Make the call": the down you set up, and the one being played, if any.
-const yours = { spot: { down: 4, toGo: 1, yardsToGoal: 65 }, set: null, live: null, seed: 1 };
-let replay, brain, stage, maps, seen, decision, dirty = true, previous = 0;
+const yours = { spot: { down: 4, toGo: 2, yardsToGoal: 55, lead: -4, left: 120, half: 1 }, set: null, live: null, seed: 1 };
+let replay, brain, stage, maps, mapsFor, painting, seen, decision, dirty = true, previous = 0;
 
 const making = () => state.mode === 'make';
 const drive = () => replay.drives[state.row][state.policy];
@@ -70,12 +73,14 @@ function read() {
   decision = brain.decide(p); seen = null;
   if (stage) stage.scored = /^(touchdown|field goal)$/.test(ending());
   $('down').textContent = s.down; $('spot').textContent = `Ball on ${s.where}`;
+  $('score').textContent = standing(p); $('clock').textContent = clock(p);
+  $('chance').textContent = odds(decision.chance);
+  drawMaps(p);
   drawChoice($('choice'), p, decision);
-  const low = Math.min(0, ...decision.q), span = Math.max(0, ...decision.q) - low, zero = -low / span * 100;
   $('q').replaceChildren(...decision.q.map((v, a) => {
-    const li = el('li'), row = el('button'), track = el('div'), bar = el('i'), w = Math.abs(v) / span * 100;
-    bar.style.left = `${v < 0 ? zero - w : zero}%`; bar.style.width = `${w}%`;
-    track.append(bar); row.append(el('span', CALLS[a]), track, el('b', signed(v)));
+    const li = el('li'), row = el('button'), track = el('div'), bar = el('i');
+    bar.style.width = `${v * 100}%`;
+    track.append(bar); row.append(el('span', CALLS[a]), track, el('b', odds(v)));
     row.disabled = !making() || !!yours.live; row.onclick = () => snap(a);
     li.append(row);
     return li;
@@ -87,7 +92,7 @@ function why(p) {
   const text = explain(brain, p, decision), top = favorite(decision.mix), name = a => `a ${CALLS[a].toLowerCase()}`;
   if (making() && !yours.live) return text;
   if (making() && yours.live.byYou) return p.action === top ? `You called ${name(top)}, and so would the network. ${text}` : `You called ${name(p.action)}. The network's favorite was ${name(top)}.`;
-  if (!making() && state.policy !== 'agent') return `${state.policy === 'coaches' ? 'Coaches' : 'The first agent'} called ${name(p.action)}. ${text}`;
+  if (!making() && state.policy !== 'agent') return `${state.policy === 'coaches' ? 'Coaches' : 'Without the score and clock, the network'} called ${name(p.action)}. ${text}`;
   return p.action === top ? text : `${text} It mixes its calls, and this time it drew ${name(p.action)}.`;
 }
 
@@ -105,7 +110,7 @@ function paint() {
   }
   // The network lights up from its inputs down, then holds.
   const reveal = idle ? 1 : Math.min(1, state.time / REVEAL);
-  if (seen !== reveal) { seen = reveal; drawNetwork($('network'), brain, p, decision, reveal); for (const [canvas, image] of maps) drawMap(canvas, image, p); }
+  if (seen !== reveal) { seen = reveal; drawNetwork($('network'), brain, p, decision, reveal); showMaps(); }
   if (!making()) $('chips').children[state.index].firstChild.firstChild.style.width = `${Math.min(100, state.time / play.duration * 100)}%`;
   stage?.show(play, state.time);
 }
@@ -115,7 +120,7 @@ function board(p, mark, end) {
   if (!stage) return;
   const s = situation(p), score = mark === 2 && /^(touchdown|field goal)$/.test(end);
   if (score) stage.stadium.show(end === 'touchdown' ? 'Touchdown' : 'Field goal', describe(p, true, end).split(',')[0], true);
-  else stage.stadium.show(s.down, mark === 0 ? `Ball on ${s.where}` : mark === 1 ? CALLS[p.action] : describe(p, !!end, end));
+  else stage.stadium.show(s.down, mark === 0 ? `${standing(p)}, ${clock(p)}` : mark === 1 ? CALLS[p.action] : describe(p, !!end, end));
 }
 
 function setPlaying(on) {
@@ -149,10 +154,13 @@ function setMode(mode) {
 // Line the teams up for a down without playing it.
 function setUp(spot, chosen = true) {
   const yardsToGoal = Math.min(99, Math.max(1, spot.yardsToGoal)), toGo = Math.min(yardsToGoal, Math.max(1, spot.toGo));
-  yours.spot = { down: spot.down, toGo, yardsToGoal }; yours.live = null;
+  yours.spot = { ...spot, toGo, yardsToGoal }; yours.live = null;
   if (chosen) { yours.set = yours.spot; $('last').textContent = ''; }
   $('toGo').max = Math.min(20, yardsToGoal); $('toGo').value = toGo; $('ball').value = 100 - yardsToGoal;
   $('toGoText').textContent = `${toGo} ${toGo === 1 ? 'yard' : 'yards'}`; $('ballText').textContent = situation(yours.spot).where;
+  const now = total(yours.spot);
+  $('lead').value = spot.lead; $('leadText').textContent = standing(spot);
+  $('time').value = STOPS.reduce((best, s, i) => Math.abs(s - now) < Math.abs(STOPS[best] - now) ? i : best, 0); $('timeText').textContent = clock(yours.spot);
   for (const [i, b] of [...$('downs').children].entries()) b.setAttribute('aria-pressed', i + 1 === spot.down);
   Object.assign(state, { index: 0, time: READY, playing: false, marked: null });
   $('snap').disabled = false;
@@ -171,14 +179,17 @@ function snap(call) {
 
 // The down is over: move to the next one, or go back to the spot you set up.
 function settle() {
-  const { play, result, next } = yours.live, text = describe(play, !!result, result);
+  const { play, result, next, chance } = yours.live, text = describe(play, !!result, result);
+  const moved = `Win chance ${odds(decision.chance)} \u2192 ${odds(chance)}.`;
   setUp(next || yours.set, false);
-  $('last').textContent = next ? `${text}.` : `${text}. Drive over, so here is your spot again.`;
+  $('last').textContent = next ? `${text}. ${moved}` : `${text}. ${moved} Here is your spot again.`;
 }
 
 function tick(now) {
   const passed = Math.min(.1, (now - previous) / 1000); previous = now;
   if (state.playing) { advance(passed * state.speed); dirty = true; }
+  // One row of the fourth-down maps per frame, so the field never stutters.
+  if (painting && painting.next().done) painting = null; else if (painting) showMaps();
   if (dirty) { dirty = false; paint(); }
   requestAnimationFrame(tick);
 }
@@ -190,22 +201,24 @@ function resize() {
   seen = null; dirty = true;
 }
 
+// The maps depend on the score and the clock, so they are repainted when those change.
+function drawMaps(p) {
+  const key = `${p.lead} ${p.left} ${p.half}`;
+  if (key === mapsFor) return;
+  mapsFor = key; painting = paintMaps(brain, maps.map(([, image]) => image), p);
+  $('mapsTitle').textContent = `Every fourth down when ${standing(p).toLowerCase()}, ${clock(p)}`;
+}
+const showMaps = () => { for (const [canvas, image] of maps) drawMap(canvas, image, current()); };
+
 function summary() {
-  $('recordTitle').textContent = `Over ${replay.summary.agent.drives.toLocaleString('en-US')} drives each`;
-  $('record').replaceChildren(...Object.entries(replay.summary).map(([key, s]) => {
-    const row = el('div', undefined, 'split'), bar = el('div', undefined, 'bar'), head = el('div', undefined, 'line');
-    let left = s.drives;
-    for (const [cls, , names] of ENDS) {
-      const n = names ? names.reduce((t, r) => t + (s.results[r] || 0), 0) : left;
-      left -= n;
-      if (!n) continue;
-      const part = el('span', `${Math.round(n / s.drives * 100)}%`, cls); part.style.flex = n; bar.append(part);
-    }
-    head.append(el('span', NAMES[key]), el('b', `${signed(s.value)} net points per drive`));
-    row.append(head, bar);
+  const games = replay.games, rows = [['network', 'This network'], ['fourth', 'Coaches, with its fourth downs'], ['blind', 'A network with no score or clock']];
+  $('record').replaceChildren(...rows.map(([key, label]) => {
+    const row = el('div', undefined, 'game'), track = el('div'), bar = el('i');
+    const edge = (games[key] - .5) * 1000;   // a tenth of the track per point, from the 50% line
+    bar.style.width = `${Math.abs(edge)}%`; bar.style.left = `${40 + Math.min(0, edge)}%`; if (edge < 0) bar.className = 'under';
+    track.append(bar); row.append(el('span', label), track, el('b', `${(games[key] * 100).toFixed(1)}%`));
     return row;
   }));
-  $('keys').replaceChildren(...ENDS.map(([cls, label]) => { const k = el('span'); k.append(el('i', undefined, cls), label); return k; }));
 }
 
 async function start() {
@@ -216,9 +229,9 @@ async function start() {
   // Field and jersey numbers are drawn once, so wait briefly for the typeface.
   await Promise.race([document.fonts.load('700 40px "Barlow Condensed"'), new Promise(r => setTimeout(r, 1500))]).catch(() => {});
 
-  $('policies').replaceChildren(...Object.values(NAMES).map(name => { const th = el('th', name); th.scope = 'col'; return th; }));
+  $('policies').replaceChildren(el('td'), ...Object.values(NAMES).map(name => { const th = el('th', name); th.scope = 'col'; return th; }));
   $('drives').replaceChildren(...replay.drives.map((set, row) => {
-    const tr = el('tr');
+    const tr = el('tr'), th = el('th', replay.contexts[row].label); th.scope = 'row'; tr.append(th);
     for (const policy of Object.keys(NAMES)) {
       const td = el('td'), b = el('button', RESULT[set[policy].result]);
       b.dataset.key = `${row}${policy}`;
@@ -228,20 +241,10 @@ async function start() {
     return tr;
   }));
   summary();
-  const g = replay.gambles;
-  $('gambles').textContent = `The first row is a gamble that paid off. Out of ${replay.summary.agent.drives.toLocaleString('en-US')} drives, the network went for it where coaches punted, after the same calls, ${g.drives} times. It scored on ${g.scored} of those and turned it over on downs on ${g.stopped}.`;
-  const rival = replay.defense, names = [['agent', 'This network'], ['first network', 'Trained without it'], ['coaches', 'NFL coaches']];
-  const lead = (name, k) => signed(rival[name][k] - rival.coaches[k]), widest = Math.max(...Object.values(rival).flat());
-  $('rivalText').textContent = `The first version of this network never faced a defense that adjusts. It beat coaches by ${lead('first network', 0)} points a drive, mostly on deep passes, and an adjusting defense cuts that to ${lead('first network', 1)}. This one trained against that defense and stays ${lead('agent', 1)} ahead.`;
-  $('rival').replaceChildren(...names.map(([key, label]) => {
-    const row = el('div', undefined, 'duo'); row.append(el('span', label));
-    rival[key].forEach((v, k) => { const bar = el('i', undefined, k ? 'tough' : ''); bar.style.width = `${v / widest * 100}%`; row.append(bar, el('b', signed(v))); });
-    return row;
-  }));
-  maps = [[$('mapNetwork'), paintMap(brain, 'mix')], [$('mapCoaches'), paintMap(brain, 'coaches')]];
+  maps = [[$('mapNetwork'), blankMap()], [$('mapCoaches'), blankMap()]];
   for (const [canvas] of maps) canvas.onclick = e => {
     const box = canvas.getBoundingClientRect(), yardsToGoal = 99 - Math.floor((e.clientX - box.left) / box.width * 99);
-    const spot = { down: 4, toGo: 1 + Math.floor((e.clientY - box.top) / box.height * MAP_ROWS), yardsToGoal };
+    const { lead, left, half } = current(), spot = { lead, left, half, down: 4, toGo: 1 + Math.floor((e.clientY - box.top) / box.height * MAP_ROWS), yardsToGoal };
     yours.spot = spot; yours.live = null;
     if (making()) setUp(spot); else setMode('make');
   };
@@ -251,6 +254,9 @@ async function start() {
   DOWNS.forEach((label, i) => { const b = el('button', label); b.onclick = () => setUp({ ...yours.spot, down: i + 1 }); $('downs').append(b); });
   $('toGo').oninput = e => setUp({ ...yours.spot, toGo: +e.target.value });
   $('ball').oninput = e => setUp({ ...yours.spot, yardsToGoal: 100 - e.target.value });
+  $('lead').oninput = e => setUp({ ...yours.spot, lead: +e.target.value });
+  $('time').max = STOPS.length - 1;
+  $('time').oninput = e => setUp({ ...yours.spot, ...timeAt(STOPS[+e.target.value]) });
   $('snap').onclick = () => snap();
   const [model, bowl] = await Promise.all([loadModel('./player.glb'), loadStadium('./stadium.glb')]);
   try { stage = new Stage($('view'), model, bowl); }
@@ -279,11 +285,11 @@ async function start() {
   new ResizeObserver(resize).observe(view);
   resize();
   openDrive(0, 'agent');
-  openPlay(GAMBLE);
+  openPlay(OPENING);
   // tools/record_gif.py and tests step the clock through this handle.
   window.replay = {
     state, yours, stage, brain, plays: () => state.plays, openDrive, setMode, setUp, snap,
-    seek(index, time, camera) { setPlaying(false); if (camera) stage.setCamera(camera); if (index !== state.index) openPlay(index); state.time = time; dirty = false; paint(); },
+    seek(index, time, camera) { setPlaying(false); if (camera) stage.setCamera(camera); if (index !== state.index) openPlay(index); state.time = time; dirty = false; while (painting && !painting.next().done); painting = null; seen = null; paint(); },
   };
   if (!film) {
     setPlaying(!calm);

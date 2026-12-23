@@ -1,21 +1,49 @@
 # NFL play calling with reinforcement learning
 
-When is a field goal worth more than another attempt at a first down? This project trains a Deep Q-Network (DQN) to choose a play on each down and compares policies over repeated drives.
+Down 4 with two minutes left, do you kick, punt or go for it? This project trains a Deep Q-Network (DQN) to win football games. It sees the down, distance, field position, score and clock, and estimates the chance of winning with each call.
 
-[![The trained agent calling a touchdown drive in the 3D replay](docs/replay.gif)](https://jkrek.github.io/rl-football-play-caller/)
+[![The trained agent calling a touchdown drive while down 10 in the 3D replay](docs/replay.gif)](https://jkrek.github.io/rl-football-play-caller/)
 
 **[Open the interactive 3D replay](https://jkrek.github.io/rl-football-play-caller/)**. The real network runs in your browser, so you can:
 
-- **See inside it.** All 256 hidden units light up on each down, above what the network thinks every call is worth and beside how often NFL coaches make each choice.
-- **Test it.** Set the down, distance and field position, then snap the ball or make the call yourself.
-- **See every fourth down at once.** On 4th and 1 the network goes for it from its own 10 onward. Coaches usually punt from their own 38 and back.
-- **Compare drives** called by the new agent, the first agent and coaches with the same luck.
+- **See inside it.** All 256 hidden units light up on each down, above the chance of winning it gives every call and beside how often NFL coaches make each choice.
+- **Test it.** Set the score, clock, down, distance and field position, then snap the ball or make the call yourself and watch the win chance move.
+- **See every fourth down at once.** The map redraws as the score and clock change. Tied early, the network punts from deep in its own half. Down 4 with two minutes left, it doesn't.
+- **Compare drives** called by this network, one that can't see the score or clock, and coaches with the same luck.
 
 Calls, numbers and results come from the simulator. It has no players of its own, so passes are acted out by a [movement model](#a-model-of-how-players-move) trained on NFL tracking data, and blocking, runs and tackles are animated to match the result.
 
 ## Results
 
-The agent learns in a drive simulator fit to 135,271 plays from 2020 to 2023, against a defense that adjusts to it. It is graded on a second simulator fit only to 2024, which it never trained on. The score is **net expected points per drive** from the 25-yard line: points scored, minus what the other team can expect from where it takes over.
+The score is how often a play caller **beats real coaches' calls** when the teams are equal. Both sides get the same outcomes for the same call, so 50% is even. The defense studies film, so calls used more than coaches use them lose value.
+
+| Play caller | 2020–2023 | 2024, never trained on |
+|---|---:|---:|
+| Exact best | 55.3% | |
+| **Network** | **54.8%** | **55.6%** |
+| Real coaches, with its fourth-down calls | 52.6% | 53.3% |
+| Real coaches, with its calls on downs 1–3 | 52.2% | |
+| Earlier network, which can't see the score or clock | 47.8% | |
+
+- **It gets about 90% of the edge there is to get.** The best possible policy under the same rules can be worked out exactly, by going back from the final whistle through 1.2 billion situations. It wins 55.3%. The network never sees that answer and learns only from 82 million simulated downs.
+- **Winning drives is not winning games.** The [earlier network](#one-drive-at-a-time) beats coaches on points per drive but loses to them over a full game. It can't tell when it is losing, so it keeps running late: down 7 with three minutes left it runs 44% of the time, against 7% for the new one.
+- **The win chances pass an outside check.** On 38,432 plays from 2024, the solved game predicts the winner as well as nflverse's own win probability model (Brier score 0.157 for both, and 0.074 against 0.072 in the last five minutes). It was never shown who won a game.
+- **The edge depends on how fast calls wear out.** That rate is measured from real games but uncertain. The network wins 56.0% if calls never wear out and 52.4% if they wear out three times as fast as measured.
+- **2024 is one season.** Redrawing its games five times gave 54.8% to 55.7%. That covers which games were played, not whether the simulator is right.
+
+An edge of 4.8 points is worth about 0.8 wins over 17 games, if real games behaved like this one. [Full report](benchmarks/whole-game.json)
+
+### How it learns to win
+
+1. **The game** ([drive_sim/game.py](drive_sim/game.py), [game.c](drive_sim/game.c)) adds a score, a clock and an opponent to the drive simulator below. How long each play takes comes from real games and depends on the result, the score and the time left. Coaches' calls come from a model of what they do at each score and time, and it includes their late-game habits.
+2. **The network** ([drive_sim/win.py](drive_sim/win.py)) plays 1,024 games at once for 80,000 steps. Its only reward is winning, so it has to work out for itself what a field goal is worth when down 2 or down 4.
+3. **The solver** plays no part in training. It grades the result.
+
+As before, the network pays a small penalty for straying from what coaches call, because the data runs thin far from real play calling.
+
+## One drive at a time
+
+The first realistic version maximized **net expected points per drive** from the 25-yard line: points scored, minus what the other team can expect from where it takes over. It learned in a drive simulator fit to 135,271 plays from 2020 to 2023 and was graded on a second one fit only to 2024. The whole game above is built on the same simulator and defense.
 
 | Policy | 2020–2023, usual defense | 2020–2023, defense adjusts | 2024, defense adjusts | 2024 gap to coaches (90% range) |
 |---|---:|---:|---:|---:|
@@ -63,9 +91,10 @@ The agent also pays a small penalty for drifting from what coaches call. Without
 ```bash
 pip install -r requirements.txt
 pip install torch==2.7.0 --index-url https://download.pytorch.org/whl/cpu
-python -m unittest test_replay        # checks the saved models, no download
+python -m unittest test_replay test_game  # checks the saved models, no download, needs a C compiler
 python -m drive_sim.train             # refits everything, about 30 minutes on two CPU cores
 python -m drive_sim.adjust            # fits the defense and trains against it, about 40 more
+python -m drive_sim.win               # learns to win whole games, about two hours
 python export_replay.py               # records the drives in docs/drives.json
 python export_network.py              # packs the networks for the browser in docs/network.json
 ```
@@ -85,6 +114,12 @@ flowchart TD
   D --> F
   I <--> F
   E --> G[Exact best policy]
+  E --> K[Whole game with score and clock]
+  I --> K
+  K --> L[Q-network that plays to win]
+  K --> M[Exact win chances]
+  L --> J
+  M --> J
   I --> G
   F --> J[Graded on a 2024 simulator]
   G --> J
@@ -92,7 +127,9 @@ flowchart TD
 
 ### Limits
 
-- No clock, score, penalties, weather or opponent strength. Plays from the last two minutes of each half are left out.
+- No timeouts, onside kicks, penalties, weather or difference in team strength. Overtime counts as half a win.
+- Play results come from the first 28 minutes of each half, so late plays are assumed to gain what the same call gains earlier.
+- With a lead of 1 or 2 in the last two minutes, the coaches' model passes more than real coaches do. Correcting that lowers the network's 54.8% by 0.05 points.
 - Sacks and scrambles have no recorded depth, so short and deep passes share the same pressure risk. Deep passes probably carry more.
 - A deep pass is only recorded when it is thrown. In 2023 tracking data, plays where receivers ran deep gained about 0.11 points more than others whoever got the ball, which fits what the simulator assumes, but that data leaves out sacks.
 - Coaches choose when to call each play. The model adjusts for down, distance and field position, but not for matchups.
@@ -161,7 +198,7 @@ These are **simulator checks** on seeds 0–499 with [toy yardage distributions]
 python -m http.server --directory docs
 ```
 
-Open http://localhost:8000. To record different drives, change `SEEDS` in [export_replay.py](export_replay.py). [tools/record_gif.py](tools/record_gif.py) makes the GIF above. [docs/network.test.mjs](docs/network.test.mjs) checks that the browser's network gives the same answers as the Python one.
+Open http://localhost:8000. To record different drives, change `CONTEXTS` in [export_replay.py](export_replay.py). [tools/record_gif.py](tools/record_gif.py) makes the GIF above. [docs/network.test.mjs](docs/network.test.mjs) checks that the browser's network gives the same answers as the Python one.
 
 The player is modeled, rigged and animated in Blender by [tools/player/build.py](tools/player/build.py), which exports [docs/player.glb](docs/player.glb). In the browser, arms are then bent to meet the ball on catches and handoffs, and the carrier on tackles. [tools/stadium/build.py](tools/stadium/build.py) does the same for the stadium. The motion data was obtained from [mocap.cs.cmu.edu](http://mocap.cs.cmu.edu). The database was created with funding from NSF EIA-0196217.
 

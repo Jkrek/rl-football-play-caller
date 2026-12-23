@@ -19,11 +19,13 @@ TD_POINTS = 6.95  # touchdown plus an average conversion
 
 COLUMNS = ["game_id", "play_id", "posteam", "yardline_100", "down", "ydstogo", "play_type", "yards_gained",
            "pass_length", "sack", "qb_scramble", "interception", "fumble_lost", "touchdown", "td_team",
-           "field_goal_result", "kick_distance", "ep", "two_point_attempt", "half_seconds_remaining", "game_half", "shotgun", "epa"]
+           "field_goal_result", "kick_distance", "ep", "two_point_attempt", "half_seconds_remaining", "game_half", "shotgun", "epa",
+           "score_differential", "game_seconds_remaining", "qb_kneel", "wp", "home_team", "result"]
 
 
-def load(seasons, folder="data/nflverse"):
-    """Return scrimmage, field goal and punt plays outside the last two minutes of a half."""
+def load(seasons, folder="data/nflverse", late=False):
+    """Return scrimmage, field goal and punt plays, without the last two minutes of each half
+    unless `late`. With `late`, kneel-downs count as runs, because they are how leads run out."""
     Path(folder).mkdir(parents=True, exist_ok=True)
     frames = []
     for season in seasons:
@@ -34,13 +36,21 @@ def load(seasons, folder="data/nflverse"):
     d = pd.concat(frames, ignore_index=True)
     d = d[d.posteam.notna()]
 
+    if late:
+        d.loc[d.play_type == "qb_kneel", "play_type"] = "run"
+        # Seconds until the next snap, and who gets the ball to start the second half.
+        snaps = d[d.play_type.isin(["run", "pass", "field_goal", "punt"]) & (d.two_point_attempt != 1)].groupby(["game_id", "game_half"])
+        d["seconds"] = d.half_seconds_remaining - snaps.half_seconds_remaining.shift(-1)
+        second = d[d.game_half == "Half2"].groupby("game_id").posteam.first()
+        d["receives"] = d.posteam == d.game_id.map(second)
+
     # Where the other team takes over, from the next snap of the same half.
     group = d.groupby(["game_id", "game_half"], sort=False)
     d["next_team"], d["next_start"] = group.posteam.shift(-1), group.yardline_100.shift(-1)
 
     d = d[d.play_type.isin(["run", "pass", "field_goal", "punt"]) & d.down.between(1, 4)
           & d.yardline_100.between(1, 99) & (d.ydstogo > 0) & (d.two_point_attempt != 1)
-          & (d.half_seconds_remaining > 120)].copy()
+          & (late | (d.half_seconds_remaining > 120))].copy()
     kind = d.play_type
     d["call"] = np.select(
         [kind == "field_goal", kind == "punt", (d.sack == 1) | (d.qb_scramble == 1), kind == "run",

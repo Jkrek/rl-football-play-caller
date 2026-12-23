@@ -8,7 +8,8 @@ from drive_sim import saved
 from drive_sim.agent import CAUTION
 from drive_sim.data import DEEP, FIELD_GOAL, PUNT, RUN, SHORT
 from drive_sim.outcomes import GAINS, LOW, TURNOVER
-from drive_sim.simulator import SHAPE, START, TO_GO, TO_GOAL
+from drive_sim.simulator import START, TO_GO, TO_GOAL
+from export_replay import Callers
 
 AT = (START[0] - 1, START[1], START[2])
 REPORT = json.loads(Path("benchmarks/drive-sim.json").read_text())
@@ -99,33 +100,42 @@ class DefenseTests(unittest.TestCase):
 class ReplayTests(unittest.TestCase):
     def test_recorded_drives_follow_the_rules(self):
         sim = saved.simulator()
-        for group in REPLAY["drives"]:
+        for start, group in zip(REPLAY["contexts"], REPLAY["drives"]):
             for name, drive in group.items():
-                with self.subTest(seed=drive["seed"], policy=name):
-                    here = START
+                with self.subTest(start=start["label"], policy=name):
+                    here, left = (start["down"], start["toGo"], start["yardsToGoal"]), start["left"]
                     for i, play in enumerate(drive["plays"]):
-                        self.assertEqual((play["down"], play["toGo"], play["yardsToGoal"]), tuple(here))
+                        last = i == len(drive["plays"]) - 1
+                        self.assertEqual((play["down"], play["toGo"], play["yardsToGoal"]), here)
+                        self.assertEqual((play["lead"], play["half"]), (start["lead"], start["half"]))
+                        self.assertTrue(play["left"] == left if i == 0 else 0 < play["left"] < left)
+                        left = play["left"]
                         if play["action"] < 3 and "turnover" not in play:
-                            g = play["yards"] - LOW
-                            s = sim.index(*here)
-                            last = i == len(drive["plays"]) - 1
-                            self.assertEqual(bool(sim.ends[s, g]), last)
+                            g, s = play["yards"] - LOW, sim.index(*here)
+                            if not last:
+                                self.assertFalse(sim.ends[s, g])
+                            else:
+                                self.assertTrue(sim.ends[s, g] or drive["result"] == "time ran out")
                             n = int(sim.next[s, g])
                             here = (n // (TO_GO * TO_GOAL) + 1, n // TO_GOAL % TO_GO, n % TO_GOAL)
                         else:
-                            self.assertEqual(i, len(drive["plays"]) - 1)
+                            self.assertTrue(last)
 
     def test_page_shows_the_saved_models(self):
-        q, mix = saved.agent()
-        coaches = saved.coaches()
-        for group in REPLAY["drives"]:
-            for play in group["agent"]["plays"]:
-                s = (play["down"] - 1, play["toGo"], play["yardsToGoal"])
-                np.testing.assert_allclose(play["q"], q[s], atol=2e-3)
-                np.testing.assert_allclose(play["mix"], mix[s], atol=2e-3)
-            for play in group["coaches"]["plays"]:
-                np.testing.assert_allclose(play["mix"], coaches[play["down"] - 1, play["toGo"], play["yardsToGoal"]], atol=2e-3)
-        self.assertEqual(q.shape, SHAPE + (5,))
+        callers = Callers()
+        for start, group in zip(REPLAY["contexts"], REPLAY["drives"]):
+            for name, drive in group.items():
+                for play in drive["plays"]:
+                    mix, q = callers(name, play)
+                    np.testing.assert_allclose(play["mix"], mix, atol=2e-3)
+                    if name == "agent":
+                        np.testing.assert_allclose(play["q"], q, atol=2e-3)
+
+    def test_page_claims_match_the_report(self):
+        report = json.loads(Path("benchmarks/whole-game.json").read_text())["2020-2023"]
+        for ours, theirs in (("network", "network"), ("fourth", "coaches, network on 4th down"),
+                             ("blind", "network that ignores score and clock"), ("best", "exact best")):
+            self.assertAlmostEqual(REPLAY["games"][ours], report[theirs], places=4)
 
 
 if __name__ == "__main__":

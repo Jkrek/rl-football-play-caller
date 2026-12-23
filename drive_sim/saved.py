@@ -7,6 +7,7 @@ from torch import nn
 
 from .agent import PENALTY, q_network
 from .defense import Contest, look_network
+from .game import network
 from .looks import LookModel
 from .outcomes import OutcomeModel, coach_network
 from .simulator import SHAPE, DriveSimulator, near_policy, table
@@ -39,3 +40,8 @@ def contest():
     """The simulator with the adjusting defense."""
     with np.load(MODELS / "film.npz") as parts:
         return Contest(simulator(), _load(LookModel(), "looks.pt"), _load(look_network(), "real-looks.pt"), coaches(), parts["rate"])
+
+
+def game_networks():
+    """The agent that knows the score and the clock, and the coaches it is compared with."""
+    return _load(network(128), "game-agent.pt"), _load(network(64), "game-coaches.pt")

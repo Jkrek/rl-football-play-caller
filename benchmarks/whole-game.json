@@ -1,0 +1,97 @@
+{
+ "metric": "chance of winning from a tied opening kickoff, with equal teams, against real coaches' calls (0.5 is even)",
+ "train_seasons": [
+  2020,
+  2021,
+  2022,
+  2023
+ ],
+ "held_out_season": [
+  2024
+ ],
+ "situations": 1204632000,
+ "step_seconds": 5,
+ "2020-2023": {
+  "network": 0.5478935539722443,
+  "exact best": 0.5527706891298294,
+  "coaches, network on 4th down": 0.5261329859495163,
+  "coaches, network on downs 1-3": 0.5224341154098511,
+  "network that ignores score and clock": 0.4779408276081085,
+  "coaches' average calls, ignoring score and clock": 0.44165877997875214
+ },
+ "by wear multiple": {
+  "0": 0.5600984543561935,
+  "3": 0.5235131829977036
+ },
+ "2024": {
+  "network": 0.555769219994545,
+  "coaches, network on 4th down": 0.5333991050720215
+ },
+ "2024 resamples": [
+  0.5566630065441132,
+  0.557258665561676,
+  0.5534426420927048,
+  0.5519943982362747,
+  0.547747328877449
+ ],
+ "win chance check on 2024 plays (Brier score, lower is better)": {
+  "plays": 38432,
+  "ours": 0.15720638390736205,
+  "nflverse": 0.15664041332162287,
+  "ours, last five minutes": 0.07423053802083945,
+  "nflverse, last five minutes": 0.07239162956394532,
+  "by tenth": [
+   [
+    0.028,
+    0.007,
+    4607
+   ],
+   [
+    0.15,
+    0.124,
+    2294
+   ],
+   [
+    0.254,
+    0.21,
+    2510
+   ],
+   [
+    0.353,
+    0.35,
+    3844
+   ],
+   [
+    0.455,
+    0.443,
+    4804
+   ],
+   [
+    0.546,
+    0.54,
+    6229
+   ],
+   [
+    0.647,
+    0.655,
+    3816
+   ],
+   [
+    0.748,
+    0.753,
+    3189
+   ],
+   [
+    0.85,
+    0.893,
+    2384
+   ],
+   [
+    0.97,
+    0.985,
+    4755
+   ]
+  ]
+ },
+ "chance network error": 0.012610042467713356
+}

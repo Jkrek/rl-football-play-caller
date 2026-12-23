@@ -1,4 +1,4 @@
-"""Record drives for the 3D replay in docs/ from the drive simulator.
+"""Record drives for the 3D replay in docs/ from the game simulator.
 
 Every call, number and result comes from the simulator and the saved models. Player
 movement is added by the page. Needs only the base requirements and PyTorch.
@@ -10,90 +10,100 @@ import json
 from pathlib import Path
 
 import numpy as np
+import torch
 
 from drive_sim import saved
-from drive_sim.baselines import original_q
-from drive_sim.data import FIELD_GOAL, PUNT
-from drive_sim.simulator import START
+from drive_sim.data import FIELD_GOAL, PUNT, RUN
+from drive_sim.game import CAUGHT, CHANGED, KICKED, LOST, MISSED, PUNTED, RAN, SCORED, SOON, STEP
+from drive_sim.win import inputs, respond, POINT
 
-# Hand-picked: a fourth down where coaches punt and the agent's gamble works, a touchdown the
-# others miss, a field goal, and a drive where the agent does worst of the three. The summary
-# covers every seed, and `gambles` counts how fourth downs like the first one usually end.
-SEEDS = [4660, 6849, 318, 484]
+# Hand-picked situations and seeds where the score and the clock change what the network does.
+CONTEXTS = [
+    {"label": "Down 10, 6:00 left", "down": 4, "toGo": 4, "yardsToGoal": 62, "lead": -10, "left": 360, "half": 1, "seed": 105},
+    {"label": "Tied, 1:10 left", "down": 1, "toGo": 10, "yardsToGoal": 75, "lead": 0, "left": 70, "half": 1, "seed": 78},
+    {"label": "Down 4, 2:00 left", "down": 1, "toGo": 10, "yardsToGoal": 70, "lead": -4, "left": 120, "half": 1, "seed": 59},
+    {"label": "Tied, second quarter", "down": 4, "toGo": 1, "yardsToGoal": 60, "lead": 0, "left": 900, "half": 0, "seed": 84},
+]
 
 
-def policies():
-    q, mix = saved.agent()
-    old = original_q()
-    coaches = saved.coaches()
+class Callers:
+    """Each returns call shares, and what the network thinks each call is worth, for one down."""
 
-    def pick(p, rng):
-        return min(int((np.cumsum(p) < rng.random()).sum()), 4)
+    def __init__(self):
+        self.agent, self.coach = saved.game_networks()
+        self.wear = torch.tensor(np.load(saved.MODELS / "film.npz")["rate"], dtype=torch.float32)
+        self.old = saved.agent()[1]
 
-    # Each returns the call and what the page shows beside it.
-    return {
-        "agent": lambda s, rng: (pick(mix[s], rng), {"q": q[s].round(3).tolist(), "mix": mix[s].round(3).tolist()}),
-        "original": lambda s, rng: (int(old[s].argmax()), {"q": old[s].round(3).tolist()}),
-        "coaches": lambda s, rng: (pick(coaches[s], rng), {"mix": coaches[s].round(3).tolist()}),
+    def spot(self, p):
+        return np.array([[p["half"], p["left"] / STEP, p["lead"], p["down"], p["toGo"], p["yardsToGoal"]]])
+
+    @torch.inference_mode()
+    def __call__(self, name, p):
+        x = self.spot(p)
+        coaches = self.coach(inputs(x)).softmax(-1)
+        if name == "coaches":
+            return coaches[0].double().numpy(), None
+        if name == "blind":
+            return self.old[p["down"] - 1, p["toGo"], p["yardsToGoal"]], None
+        best = lambda shift: self.agent(inputs(x, shift)).sigmoid().max(1).values
+        q = self.agent(inputs(x)).sigmoid()
+        mix, _ = respond(q, coaches, ((best(4) - best(-4)) / 8).clamp(min=POINT), self.wear)
+        return mix[0].double().numpy(), q[0].double().numpy()
+
+
+def record(simulator, clock, callers, name, context, seed, limit=40):
+    """Play one drive from a score, time and spot."""
+    # One stream for calls, one for results and one for time, so policies face comparable luck.
+    calls, results, time = (np.random.default_rng([seed, k]) for k in range(3))
+    p = {k: context[k] for k in ("down", "toGo", "yardsToGoal", "lead", "left", "half")}
+    plays, result = [], "play limit"
+    pick = lambda shares, rng: min(int((np.cumsum(shares) < rng.random() * np.sum(shares)).sum()), len(shares) - 1)
+    for _ in range(limit):
+        mix, q = callers(name, p)
+        call = pick(mix, calls)
+        play = {**p, "action": call, "yards": 0, "mix": np.round(mix, 3).tolist()}
+        if q is not None:
+            play["q"] = np.round(q, 4).tolist()
+        plays.append(play)
+        one = simulator.step((p["down"], p["toGo"], p["yardsToGoal"]), call, results)
+        play.update({k: one[k] for k in ("yards", "good", "opponentStart", "turnover") if k in one})
+        pace = sum(p["left"] <= s for s in SOON)
+        kind = {FIELD_GOAL: KICKED, PUNT: PUNTED}.get(call, CHANGED if "turnover" in one or one["result"] in ("safety", "turnover on downs") else SCORED if one["result"] else
+                                                      RAN if call == RUN else LOST if one["yards"] < 0 else MISSED if one["yards"] == 0 else CAUGHT)
+        left = p["left"] - STEP * pick(clock[p["half"], pace, int(np.sign(p["lead"])) + 1, kind], time)
+        if one["result"]:
+            result = one["result"]
+            break
+        if left <= 0:
+            result = "time ran out"
+            break
+        down, to_go, to_goal = one["next"]
+        p = {**p, "down": down, "toGo": to_go, "yardsToGoal": to_goal, "left": left}
+    return {"seed": seed, "result": result, "plays": plays}
+
+
+def main():
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("--drives", type=int, default=4_000)
+    cli.add_argument("--out", default="docs/drives.json")
+    args = cli.parse_args()
+    simulator, clock, callers = saved.simulator(), np.load(saved.MODELS / "clock.npz")["clock"], Callers()
+    report = json.loads(Path("benchmarks/whole-game.json").read_text())["2020-2023"]
+    # How the network's drives end from one spot, which the browser version is tested against.
+    test = CONTEXTS[0]
+    ends = Counter(record(simulator, clock, callers, "agent", test, seed)["result"] for seed in range(args.drives))
+    replay = {
+        "source": "nflverse play-by-play, 2020-2023",
+        "models": {f.name: hashlib.sha256(f.read_bytes()).hexdigest() for f in sorted(saved.MODELS.iterdir())},
+        "games": {"network": round(report["network"], 4), "fourth": round(report["coaches, network on 4th down"], 4),
+                  "blind": round(report["network that ignores score and clock"], 4), "best": round(report["exact best"], 4)},
+        "ends": {"drives": args.drives, "results": dict(ends.most_common())},
+        "contexts": [{k: v for k, v in c.items() if k != "seed"} for c in CONTEXTS],
+        "drives": [{n: record(simulator, clock, callers, n, c, c["seed"]) for n in ("agent", "blind", "coaches")} for c in CONTEXTS],
     }
-
-
-def record(simulator, policy, seed):
-    # One stream for calls and one for results, so policies face comparable luck.
-    calls, results = np.random.default_rng([seed, 0]), np.random.default_rng([seed, 1])
-    shown = []
-
-    def choose(down, to_go, to_goal):
-        call, beside = policy((down - 1, to_go, to_goal), calls)
-        shown.append(beside)
-        return call
-
-    drive = simulator.drive(choose, results)
-    for play, beside in zip(drive["plays"], shown):
-        play.update(beside)
-    return {"seed": seed, **drive}
-
-
-def summarize(simulator, policy, value, drives):
-    results, calls = Counter(), Counter()
-    for seed in range(drives):
-        drive = record(simulator, policy, seed)
-        results[drive["result"]] += 1
-        calls.update(p["action"] for p in drive["plays"])
-    return {"drives": drives, "results": dict(results.most_common()), "calls": [calls[a] for a in range(5)], "value": round(value, 3)}
-
-
-def gambles(simulator, choices, drives):
-    """Drives where both face the same fourth down after the same calls, coaches punt and the agent goes."""
-    ends = Counter()
-    for seed in range(drives):
-        coaches = record(simulator, choices["coaches"], seed)["plays"]
-        if coaches[-1]["action"] != PUNT:
-            continue
-        agent = record(simulator, choices["agent"], seed)
-        i, where = len(coaches) - 1, lambda p: (p["down"], p["toGo"], p["yardsToGoal"])
-        if len(agent["plays"]) > i and where(agent["plays"][i]) == where(coaches[i]) and agent["plays"][i]["action"] < FIELD_GOAL:
-            ends[agent["result"]] += 1
-    return {"drives": sum(ends.values()), "scored": ends["touchdown"] + ends["field goal"], "stopped": ends["turnover on downs"]}
+    Path(args.out).write_text(json.dumps(replay, indent=1) + "\n")
+    print(json.dumps(replay["games"]), json.dumps(replay["ends"]))
 
 
 if __name__ == "__main__":
-    cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("--drives", type=int, default=10_000)
-    cli.add_argument("--out", default="docs/drives.json")
-    args = cli.parse_args()
-    simulator, choices = saved.simulator(), policies()
-    at = (START[0] - 1, START[1], START[2])
-    report = json.loads(Path("benchmarks/adjusting-defense.json").read_text())["policies"]
-    tables = {"agent": saved.agent()[1], "original": original_q().argmax(-1), "coaches": saved.coaches()}
-    replay = {
-        "source": "nflverse play-by-play, 2020-2023", "start": START,
-        "models": {f.name: hashlib.sha256(f.read_bytes()).hexdigest() for f in sorted(saved.MODELS.iterdir())},
-        "summary": {n: summarize(simulator, p, float(simulator.evaluate(tables[n])[at]), args.drives) for n, p in choices.items()},
-        "gambles": gambles(simulator, choices, args.drives),
-        # Exact values from drive_sim.adjust: with real defenses' usual looks, then once the defense adjusts.
-        "defense": {n: [round(report[n]["defense as usual"], 3), round(report[n]["defense adjusts"], 3)] for n in ("agent", "first network", "coaches")},
-        "drives": [{n: record(simulator, p, seed) for n, p in choices.items()} for seed in SEEDS],
-    }
-    Path(args.out).write_text(json.dumps(replay, indent=1) + "\n")
-    print(json.dumps(replay["summary"], indent=1))
+    main()
